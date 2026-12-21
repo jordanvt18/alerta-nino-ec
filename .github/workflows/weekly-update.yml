@@ -6,14 +6,19 @@ on:
     - cron: "0 12 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: weekly-update
+  cancel-in-progress: false
 
 jobs:
   update-data-and-forecasts:
-    name: Refresh NOAA ENSO, CHIRPS v2 & Forecasts
+    name: Refresh NOAA ENSO, CHIRPS v2, Forecasts & Site
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -34,22 +39,54 @@ jobs:
       - name: Retrain & refresh operational forecasts
         run: uv run alerta-nino train --device cpu --epochs 40
 
-      - name: Recompute cantonal risk index & sample PDF
+      - name: Recompute cantonal risk, sample PDF & GitHub Pages bundle
         run: |
           uv run alerta-nino risk
           uv run alerta-nino sample-pdf
+          uv run alerta-nino build-pages
 
       - name: Smoke tests on refreshed artifacts
-        run: uv run pytest tests/test_dashboard_smoke.py tests/test_risk_and_pdf.py
+        run: uv run pytest tests/test_pages.py tests/test_risk_and_pdf.py
 
-      - name: Commit updated forecasts & manifest if changed
+      - name: Commit updated data, forecasts & docs if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/processed data/manifests models reports
+          git add data/processed data/manifests models reports docs
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "chore(data): weekly ENSO & forecast update ($(date -u +%Y-%m-%d))"
+            git commit -m "chore(data): weekly ENSO, forecast & Pages update ($(date -u +%Y-%m-%d))"
             git push
           fi
+
+  publish-pages:
+    name: Deploy refreshed site to GitHub Pages
+    needs: update-data-and-forecasts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout latest main commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

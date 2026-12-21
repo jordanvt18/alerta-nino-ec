@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alerta Niño EC · Sistema de Alerta Temprana para Ecuador</title>
+  <meta name="description" content="Sistema abierto de alerta temprana del fenómeno El Niño para Ecuador: NOAA CPC (ONI/RONI/Niño 1+2), INAMHI/CHIRPS v2, pronóstico 1–6 meses y riesgo cantonal." />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      --navy: #0f2743;
+      --ocean: #0c4a6e;
+      --sky: #0284c7;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --verde: #22c55e;
+      --amarillo: #eab308;
+      --naranja: #f97316;
+      --rojo: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(125deg, var(--navy) 0%, var(--ocean) 62%, #0369a1 100%);
+      color: #f8fafc;
+      padding: 1.15rem 1.5rem 1rem;
+      box-shadow: 0 2px 10px rgba(15, 39, 67, 0.25);
+    }
+    .container { max-width: 1380px; margin: 0 auto; padding: 0 1rem; }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    header h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+    header p { margin: 0.25rem 0 0; font-size: 0.88rem; color: #bae6fd; }
+    .header-links { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .header-links a {
+      color: #f8fafc;
+      text-decoration: none;
+      font-size: 0.8rem;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.08);
+    }
+    .header-links a:hover { background: rgba(255,255,255,0.18); }
+    .disclaimer {
+      background: #fef3c7;
+      border-bottom: 1px solid #fcd34d;
+      color: #78350f;
+      font-size: 0.82rem;
+      padding: 0.5rem 1rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+    }
+    .kpi .lbl { font-size: 0.72rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.32rem; font-weight: 700; color: var(--navy); margin-top: 0.15rem; }
+    .kpi .sub { font-size: 0.75rem; color: var(--muted); margin-top: 0.1rem; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0.75rem 0 1rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 0.4rem;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.5rem 0.95rem;
+      border-radius: 8px 8px 0 0;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 { margin: 0 0 0.65rem; font-size: 1.08rem; color: var(--navy); }
+    .card h3 { margin: 0.9rem 0 0.45rem; font-size: 0.95rem; color: var(--ocean); }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.65rem;
+      align-items: end;
+    }
+    label.ctrl { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+    select, input[type="search"] {
+      padding: 0.42rem 0.55rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .map-layout {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 980px) { .map-layout { grid-template-columns: 1fr; } }
+    #map { width: 100%; height: 530px; border-radius: 8px; border: 1px solid var(--border); }
+    .map-toolbar { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: space-between; margin-bottom: 0.5rem; align-items: center; }
+    .btn {
+      padding: 0.42rem 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn-primary {
+      background: var(--sky);
+      color: #fff;
+      border-color: var(--sky);
+      width: 100%;
+      padding: 0.6rem;
+      font-size: 0.88rem;
+    }
+    .btn-primary:hover { background: #0369a1; }
+    .badge {
+      display: inline-block;
+      padding: 0.22rem 0.68rem;
+      border-radius: 999px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.02em;
+    }
+    .mini-kpis {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin: 0.65rem 0;
+    }
+    .mini-kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+    }
+    .mini-kpi .ml { font-size: 0.7rem; color: var(--muted); }
+    .mini-kpi .mv { font-size: 1.02rem; font-weight: 700; color: var(--text); }
+    .legend {
+      background: rgba(255,255,255,0.95);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+    .legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 0.42rem 0.5rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; color: var(--navy); font-weight: 700; position: sticky; top: 0; }
+    tr.clickable:hover { background: #eff6ff; cursor: pointer; }
+    .table-wrap { max-height: 290px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+    ul.recs { margin: 0.35rem 0 0.7rem; padding-left: 1.15rem; font-size: 0.82rem; color: #334155; }
+    .note-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--sky);
+      padding: 0.65rem 0.85rem;
+      font-size: 0.84rem;
+      border-radius: 0 6px 6px 0;
+      margin: 0.6rem 0;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 1.25rem 1rem 2rem;
+    }
+    footer a { color: var(--ocean); }
+    #loading { text-align: center; padding: 3rem 1rem; font-size: 1rem; color: var(--ocean); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="header-top">
+        <div>
+          <h1>🌧️ Alerta Niño EC</h1>
+          <p id="header-sub">Sistema abierto de alerta temprana del fenómeno El Niño para Ecuador · NOAA CPC + INAMHI/CHIRPS v2 + HistGB + PyTorch TFT-LSTM</p>
+        </div>
+        <div class="header-links">
+          <a href="reports/alerta_nino_guayaquil.pdf" target="_blank" rel="noopener">📄 Boletín PDF (Guayaquil)</a>
+          <a href="https://github.com/jordanvt18/alerta-nino-ec/blob/main/docs/MODEL_CARD_AND_LIMITATIONS.md" target="_blank" rel="noopener">📋 Model Card</a>
+          <a href="https://github.com/jordanvt18/alerta-nino-ec" target="_blank" rel="noopener">💻 GitHub Repo</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="disclaimer">
+    <div class="container">
+      <strong>Aviso técnico:</strong> Herramienta reproducible de apoyo a la decisión con datos abiertos. <strong>No sustituye</strong> las alertas oficiales de la Secretaría Nacional de Gestión de Riesgos (SNGR), INAMHI ni del Comité Nacional ERFEN.
+    </div>
+  </div>
+
+  <div class="container">
+    <div id="loading">Cargando datos climáticos, pronósticos y límites cantonales…</div>
+    <main id="app" style="display:none;">
+      <section class="kpi-grid" id="kpi-strip"></section>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="map">🗺️ Mapa de Riesgo Cantonal</button>
+        <button class="tab-btn" data-tab="enso">🌊 Evolución ENSO (NOAA CPC)</button>
+        <button class="tab-btn" data-tab="rain">📊 Lluvia Observada vs Pronosticada</button>
+        <button class="tab-btn" data-tab="val">🧪 Validación, Benchmark y Limitaciones</button>
+      </nav>
+
+      <!-- TAB 1: MAP -->
+      <section class="panel active" id="tab-map">
+        <div class="card">
+          <div class="controls">
+            <label class="ctrl">Modo
+              <select id="ctrl-mode">
+                <option value="operational">Pronóstico operativo</option>
+                <option value="event">Replay histórico El Niño</option>
+              </select>
+            </label>
+            <label class="ctrl" id="lbl-model">Modelo
+              <select id="ctrl-model"></select>
+            </label>
+            <label class="ctrl" id="lbl-period">Horizonte / Evento
+              <select id="ctrl-period"></select>
+            </label>
+            <label class="ctrl">Región natural
+              <select id="ctrl-region">
+                <option value="Todas">Todas</option>
+                <option value="Costa">Costa</option>
+                <option value="Sierra">Sierra</option>
+                <option value="Amazonía">Amazonía</option>
+                <option value="Insular">Insular</option>
+              </select>
+            </label>
+            <label class="ctrl">Provincia
+              <select id="ctrl-prov"></select>
+            </label>
+            <label class="ctrl">Buscar cantón
+              <input type="search" id="ctrl-search" placeholder="Ej. Guayaquil, Chone, Manta…" list="canton-datalist" />
+              <datalist id="canton-datalist"></datalist>
+            </label>
+          </div>
+        </div>
+
+        <div class="map-layout">
+          <div class="card">
+            <div class="map-toolbar">
+              <strong id="map-title" style="color:var(--navy);font-size:0.95rem;">Mapa Coroplético Cantonal</strong>
+              <div style="display:flex;gap:0.4rem;">
+                <button class="btn" id="btn-ecu-cont">Ecuador Continental</button>
+                <button class="btn" id="btn-galapagos">Galápagos</button>
+              </div>
+            </div>
+            <div id="map"></div>
+          </div>
+
+          <div class="card">
+            <h2 id="canton-title">Ficha Cantonal</h2>
+            <div id="canton-badge"></div>
+            <div class="mini-kpis" id="canton-kpis"></div>
+            <div id="chart-comp" style="height:200px;"></div>
+            <h3>Acciones recomendadas</h3>
+            <ul class="recs" id="canton-recs"></ul>
+            <button class="btn btn-primary" id="btn-pdf">📄 Descargar Reporte PDF de este cantón</button>
+            <p style="font-size:0.74rem;color:var(--muted);margin:0.4rem 0 0;">
+              Generado localmente en tu navegador (jsPDF). También puedes ver el
+              <a href="reports/alerta_nino_guayaquil.pdf" target="_blank" rel="noopener">boletín de ejemplo en Python (ReportLab)</a>.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Top 15 cantones por índice de riesgo compuesto (haz clic para enfocar)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Cantón</th><th>Provincia</th><th>Región</th><th>Semáforo</th><th>Riesgo</th><th>Anom. (mm)</th><th>Pob. 2022</th></tr>
+              </thead>
+              <tbody id="top-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ENSO -->
+      <section class="panel" id="tab-enso">
+        <div class="card">
+          <h2>Evolución Histórica de Índices ENSO — NOAA CPC (1950–Presente)</h2>
+          <div id="chart-enso" style="height:560px;"></div>
+          <div class="note-box">
+            <strong>NWS / NOAA CPC PNS 26-05 (2026):</strong> El centro oficial adoptó el índice relativo <strong>RONI</strong> junto al ONI tradicional para descontar el calentamiento de fondo del océano tropical. En la Costa del Ecuador, <strong>Niño 1+2</strong> es el predictor regional más cercano a la respuesta pluviométrica.
+          </div>
+          <h3>Últimos 12 meses registrados</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Mes</th><th>ONI (°C)</th><th>RONI (°C)</th><th>Niño 1+2 (°C)</th><th>Niño 3.4 (°C)</th><th>Fase</th><th>Intensidad</th></tr>
+              </thead>
+              <tbody id="enso-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RAIN -->
+      <section class="panel" id="tab-rain">
+        <div class="card">
+          <div class="controls" style="max-width:900px;margin-bottom:0.75rem;">
+            <label class="ctrl">Provincia (24)
+              <select id="rain-prov"></select>
+            </label>
+            <label class="ctrl">Vista
+              <select id="rain-mode">
+                <option value="op">Pronóstico operativo 1–6 meses</option>
+                <option value="bt">Validación histórica (eventos retenidos)</option>
+              </select>
+            </label>
+            <label class="ctrl" id="wrap-rain-ev" style="display:none;">Evento El Niño
+              <select id="rain-ev">
+                <option value="1997-98">1997-98 (canónico)</option>
+                <option value="2015-16">2015-16 (Pacífico central)</option>
+                <option value="2023-24">2023-24</option>
+              </select>
+            </label>
+            <label class="ctrl" id="wrap-rain-h" style="display:none;">Horizonte (meses)
+              <select id="rain-h">
+                <option value="1">+1 mes</option>
+                <option value="2">+2 meses</option>
+                <option value="3">+3 meses</option>
+                <option value="4">+4 meses</option>
+                <option value="5">+5 meses</option>
+                <option value="6">+6 meses</option>
+              </select>
+            </label>
+          </div>
+          <div id="chart-rain" style="height:440px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: VALIDATION & BENCHMARK -->
+      <section class="panel" id="tab-val">
+        <div class="card">
+          <h2>Validación por Eventos El Niño (1997-98 · 2015-16 · 2023-24)</h2>
+          <div style="max-width:340px;margin-bottom:0.75rem;">
+            <label class="ctrl">Nivel de agregación
+              <select id="val-slice">
+                <option value="overall">Nacional (todos los eventos)</option>
+                <option value="costa_overall">Región Costa (todos los eventos)</option>
+                <option value="event">Por evento (nacional)</option>
+                <option value="costa_event">Por evento (Costa)</option>
+                <option value="horizon">Por horizonte (h=1..6)</option>
+                <option value="region">Por región natural</option>
+              </select>
+            </label>
+          </div>
+          <div id="chart-skill" style="height:340px;"></div>
+          <div class="table-wrap" style="margin-top:0.75rem;">
+            <table>
+              <thead>
+                <tr><th>Subconjunto</th><th>Modelo</th><th>N</th><th>MAE (mm)</th><th>RMSE (mm)</th><th>Skill MAE</th><th>Skill RMSE</th><th>r</th><th>Hit Rate (&gt;+1σ)</th></tr>
+              </thead>
+              <tbody id="metrics-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h2>⚡ Benchmark Pandas vs Polars</h2>
+            <p id="bench-caption" style="font-size:0.8rem;color:var(--muted);margin-top:0;"></p>
+            <div id="chart-bench" style="height:280px;"></div>
+            <div class="table-wrap" style="margin-top:0.5rem;">
+              <table>
+                <thead>
+                  <tr><th>Operación</th><th>Pandas (s)</th><th>Polars (s)</th><th>Speedup</th></tr>
+                </thead>
+                <tbody id="bench-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>✅ Validación Cruzada INAMHI/WMO vs CHIRPS v2</h2>
+            <p id="xval-summary" style="font-size:0.84rem;"></p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Estación</th><th>Prov.</th><th>Meses</th><th>r</th><th>MAE (mm)</th><th>Sesgo</th></tr>
+                </thead>
+                <tbody id="xval-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Versionado SHA-256 (Manifiesto de Datos) y Notebooks</h2>
+          <p style="font-size:0.82rem;margin-top:0;">
+            Notebooks reproducibles en GitHub:
+            <a href="https://github.com/jordanvt18/alerta-nino-ec/blob/main/notebooks/01_datos_y_benchmark_pandas_polars.ipynb" target="_blank" rel="noopener">01 Datos &amp; Benchmark</a> ·
+            <a href="https://github.com/jordanvt18/alerta-nino-ec/blob/main/notebooks/02_eda_enso_ecuador.ipynb" target="_blank" rel="noopener">02 EDA ENSO</a> ·
+            <a href="https://github.com/jordanvt18/alerta-nino-ec/blob/main/notebooks/03_modelado_y_validacion_eventos.ipynb" target="_blank" rel="noopener">03 Modelado &amp; Validación</a> ·
+            <a href="https://github.com/jordanvt18/alerta-nino-ec/blob/main/notebooks/04_riesgo_cantonal_y_reportes.ipynb" target="_blank" rel="noopener">04 Riesgo Cantonal</a>
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Dataset</th><th>Proveedor</th><th>Actualizado (UTC)</th><th>Tamaño (KB)</th><th>SHA-256</th></tr>
+              </thead>
+              <tbody id="manifest-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>⚠️ Limitaciones y Alcance Científico</h2>
+          <ul class="recs" style="font-size:0.85rem;">
+            <li><strong>No sustituye alertas oficiales:</strong> La emisión de alertas y evacuaciones corresponde exclusivamente a <strong>SNGR</strong>, <strong>INAMHI</strong> y el <strong>Comité Nacional ERFEN</strong>.</li>
+            <li><strong>Diversidad ENSO:</strong> La habilidad es alta en la Costa ante eventos canónicos del Pacífico oriental (<strong>1997-98</strong>: Ensemble +45.7% MAE skill, <code>r=0.700</code>), pero los modelos sobreestiman lluvia en eventos secos del Pacífico central como <strong>2015-16</strong>.</li>
+            <li><strong>Sin modelado hidrodinámico:</strong> El índice compuesto combina anomalía de lluvia, elevación (DEM) y densidad poblacional; no simula caudales fluviales, mareas de sicigia ni infraestructura de drenaje.</li>
+            <li><strong>Respaldo satelital:</strong> Ante bloqueos HTTP 403 en <code>datosabiertos.gob.ec</code>, el pipeline usa estaciones WMO/INAMHI vía NOAA NCEI GHCN-Daily y <strong>CHIRPS v2</strong> (WFP/HDX).</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    Alerta Niño EC · Actualización semanal automatizada vía <strong>GitHub Actions</strong> · Desplegado en <strong>GitHub Pages</strong> · Licencia <a href="https://github.com/jordanvt18/alerta-nino-ec/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a>
+  </footer>
+
+<script>
+const TIER_COLORS = { Verde: "#22c55e", Amarillo: "#eab308", Naranja: "#f97316", Rojo: "#ef4444" };
+const RECS = {
+  Verde: [
+    "Mantener monitoreo rutinario de boletines semanales INAMHI / NOAA CPC / SNGR.",
+    "Verificar planes cantonales de contingencia y limpieza preventiva de alcantarillado.",
+    "Actualizar catastro de zonas agrícolas e infraestructura crítica en riberas."
+  ],
+  Amarillo: [
+    "Activar monitoreo reforzado de niveles hídricos y pronósticos mensuales a 1–3 meses.",
+    "Inspeccionar drenajes pluviales, puentes, taludes y rutas de evacuación prioritarias.",
+    "Informar preventivamente a agricultores sobre posibles excesos de humedad y plagas."
+  ],
+  Naranja: [
+    "Convocar preventivamente al COE Cantonal para coordinar respuesta ante lluvias extremas.",
+    "Preposicionar equipos de bombeo, kits humanitarios y albergues en parroquias bajas.",
+    "Emitir alertas focalizadas para zonas inundables, riberas de ríos y laderas inestables."
+  ],
+  Rojo: [
+    "Activar estado de alerta máxima en COE Cantonal y ejecutar planes de mitigación urgentes.",
+    "Priorizar evacuación preventiva de asentamientos críticos en planicies inundables.",
+    "Garantizar continuidad de agua potable, electricidad, salud y corredores viales estratégicos."
+  ]
+};
+const PERIOD_LABELS = {
+  peak_1_3m: "Pico 1–3 meses", peak_1_6m: "Pico 1–6 meses",
+  "h=1": "+1 mes", "h=2": "+2 meses", "h=3": "+3 meses",
+  "h=4": "+4 meses", "h=5": "+5 meses", "h=6": "+6 meses"
+};
+
+let SITE = null, GEO = null, MAP = null, GEO_LAYER = null;
+let SELECTED_PCODE = "EC0901";
+
+const fmtNum = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toLocaleString("es-EC", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtSign = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : `${v >= 0 ? "+" : ""}${Number(v).toFixed(d)}`;
+
+async function init() {
+  try {
+    const [dataResp, geoResp] = await Promise.all([
+      fetch("data/site_data.json"),
+      fetch("data/ecuador_cantons.geojson")
+    ]);
+    SITE = await dataResp.json();
+    GEO = await geoResp.json();
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    setupTabs();
+    setupControls();
+    initMap();
+    refreshMapAndDetails();
+    renderEnso();
+    setupRainTab();
+    setupValidationTab();
+  } catch (err) {
+    document.getElementById("loading").textContent = "Error al cargar los datos: " + err.message;
+  }
+}
+
+function setupTabs() {
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      const id = "tab-" + btn.dataset.tab;
+      document.getElementById(id).classList.add("active");
+      if (btn.dataset.tab === "map" && MAP) setTimeout(() => MAP.invalidateSize(), 120);
+      if (btn.dataset.tab === "enso") Plotly.Plots.resize("chart-enso");
+      if (btn.dataset.tab === "rain") Plotly.Plots.resize("chart-rain");
+      if (btn.dataset.tab === "val") { Plotly.Plots.resize("chart-skill"); Plotly.Plots.resize("chart-bench"); }
+    });
+  });
+}
+
+function populateModeSelectors() {
+  const mode = document.getElementById("ctrl-mode").value;
+  const selModel = document.getElementById("ctrl-model");
+  const selPeriod = document.getElementById("ctrl-period");
+  selModel.innerHTML = "";
+  selPeriod.innerHTML = "";
+
+  if (mode === "operational") {
+    Object.keys(SITE.risk_operational).forEach(m => selModel.add(new Option(m, m)));
+    ["peak_1_3m","peak_1_6m","h=1","h=2","h=3","h=4","h=5","h=6"].forEach(k => selPeriod.add(new Option(PERIOD_LABELS[k], k)));
+  } else {
+    ["1997-98","2015-16","2023-24"].forEach(ev => selPeriod.add(new Option("El Niño " + ev, ev)));
+    const evKey = selPeriod.value;
+    Object.keys(SITE.risk_events[evKey] || {}).forEach(m => selModel.add(new Option(m, m)));
+  }
+}
+
+function setupControls() {
+  const m = SITE.meta;
+  document.getElementById("header-sub").textContent =
+    `NOAA CPC (último ENSO: ${m.latest_enso_date}) · INAMHI/CHIRPS v2 · Pronóstico desde ${m.origin_date} · Actualizado ${m.generated_at_utc}`;
+
+  populateModeSelectors();
+
+  const selProv = document.getElementById("ctrl-prov");
+  selProv.innerHTML = '<option value="Todas">Todas</option>';
+  const provNames = [...new Set(Object.values(SITE.cantons).map(c => c.provincia))].sort();
+  provNames.forEach(p => selProv.add(new Option(p, p)));
+
+  const dl = document.getElementById("canton-datalist");
+  Object.values(SITE.cantons).sort((a,b) => a.canton.localeCompare(b.canton)).forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = `${c.canton} (${c.provincia})`;
+    dl.appendChild(opt);
+  });
+
+  document.getElementById("ctrl-mode").addEventListener("change", () => { populateModeSelectors(); refreshMapAndDetails(); });
+  ["ctrl-model","ctrl-period","ctrl-region","ctrl-prov"].forEach(id => {
+    document.getElementById(id).addEventListener("change", refreshMapAndDetails);
+  });
+  document.getElementById("ctrl-search").addEventListener("change", e => {
+    const q = e.target.value.trim().toLowerCase();
+    const match = Object.values(SITE.cantons).find(c =>
+      `${c.canton} (${c.provincia})`.toLowerCase() === q || c.canton.toLowerCase() === q
+    );
+    if (match) {
+      SELECTED_PCODE = match.pcode;
+      refreshMapAndDetails(true);
+    }
+  });
+  document.getElementById("btn-ecu-cont").addEventListener("click", () => MAP.setView([-1.65, -78.8], 7));
+  document.getElementById("btn-galapagos").addEventListener("click", () => MAP.setView([-0.6, -90.5], 8));
+  document.getElementById("btn-pdf").addEventListener("click", downloadCantonPdf);
+}
+
+function getActiveRiskMap() {
+  const mode = document.getElementById("ctrl-mode").value;
+  const model = document.getElementById("ctrl-model").value;
+  const period = document.getElementById("ctrl-period").value;
+  if (mode === "operational") return (SITE.risk_operational[model] && SITE.risk_operational[model][period]) || {};
+  return (SITE.risk_events[period] && SITE.risk_events[period][model]) || {};
+}
+
+function initMap() {
+  MAP = L.map("map", { center: [-1.65, -78.8], zoom: 7 });
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(MAP);
+
+  const legend = L.control({ position: "bottomleft" });
+  legend.onAdd = () => {
+    const div = L.DomUtil.create("div", "legend");
+    div.innerHTML =
+      `<strong>Semáforo de Riesgo (0–100)</strong><br>` +
+      `<span class="sw" style="background:#22c55e"></span>Verde (&lt; 25) · Bajo<br>` +
+      `<span class="sw" style="background:#eab308"></span>Amarillo (25–50) · Moderado<br>` +
+      `<span class="sw" style="background:#f97316"></span>Naranja (50–75) · Alto<br>` +
+      `<span class="sw" style="background:#ef4444"></span>Rojo (≥ 75) · Crítico`;
+    return div;
+  };
+  legend.addTo(MAP);
+}
+
+function refreshMapAndDetails(zoomToSelected = false) {
+  const riskMap = getActiveRiskMap();
+  const region = document.getElementById("ctrl-region").value;
+  const prov = document.getElementById("ctrl-prov").value;
+  const model = document.getElementById("ctrl-model").value;
+  const period = document.getElementById("ctrl-period").value;
+
+  const rows = Object.keys(SITE.cantons)
+    .map(pcode => {
+      const c = SITE.cantons[pcode];
+      const r = riskMap[pcode];
+      if (!r) return null;
+      return { ...c, risk: r[0] ?? 0, level: r[1], hazard: r[2] ?? 0, anom_mm: r[3] ?? 0, anom_pct: r[4] ?? 0, fc_mm: r[5] ?? 0, clim_mm: r[6] ?? 0, target_label: r[7] };
+    })
+    .filter(x => x && (region === "Todas" || x.region === region) && (prov === "Todas" || x.provincia === prov))
+    .sort((a, b) => b.risk - a.risk);
+
+  const highCount = rows.filter(r => r.level === "Naranja" || r.level === "Rojo").length;
+  const highPop = rows.filter(r => r.level === "Naranja" || r.level === "Rojo").reduce((s, r) => s + r.population_2022, 0);
+  const m = SITE.meta;
+  document.getElementById("kpi-strip").innerHTML = `
+    <div class="kpi"><div class="lbl">ONI (${m.latest_enso_date})</div><div class="val">${fmtSign(m.latest_oni)} °C</div><div class="sub">${m.oni_intensity}</div></div>
+    <div class="kpi"><div class="lbl">RONI Oficial CPC</div><div class="val">${fmtSign(m.latest_roni)} °C</div><div class="sub">NWS PNS 26-05</div></div>
+    <div class="kpi"><div class="lbl">Niño 1+2 (Costa EC)</div><div class="val">${fmtSign(m.latest_nino12)} °C</div><div class="sub">Anomalía SST</div></div>
+    <div class="kpi"><div class="lbl">Cantones Naranja/Rojo</div><div class="val">${highCount} / ${rows.length}</div><div class="sub">${model}</div></div>
+    <div class="kpi"><div class="lbl">Población alerta alta</div><div class="val">${highPop.toLocaleString("es-EC")}</div><div class="sub">INEC Censo 2022</div></div>
+  `;
+
+  if (!rows.some(r => r.pcode === SELECTED_PCODE) && rows.length) SELECTED_PCODE = rows[0].pcode;
+  document.getElementById("map-title").textContent = `Mapa Coroplético — ${model} (${PERIOD_LABELS[period] || period})`;
+
+  const allowedSet = new Set(rows.map(r => r.pcode));
+  if (GEO_LAYER) MAP.removeLayer(GEO_LAYER);
+  let targetLayer = null;
+  GEO_LAYER = L.geoJSON(GEO, {
+    style: feat => {
+      const pcode = feat.properties.pcode;
+      const r = riskMap[pcode];
+      const inFilter = allowedSet.has(pcode);
+      const isSel = pcode === SELECTED_PCODE;
+      const color = (r && TIER_COLORS[r[1]]) || "#cbd5e1";
+      return {
+        fillColor: inFilter ? color : "#e2e8f0",
+        color: isSel ? "#0f172a" : "#334155",
+        weight: isSel ? 2.8 : 0.6,
+        fillOpacity: inFilter ? (isSel ? 0.9 : 0.72) : 0.18
+      };
+    },
+    onEachFeature: (feat, layer) => {
+      const pcode = feat.properties.pcode;
+      const c = SITE.cantons[pcode];
+      const r = riskMap[pcode];
+      if (pcode === SELECTED_PCODE) targetLayer = layer;
+      const tip = c && r
+        ? `<strong>${c.canton}</strong> (${c.provincia})<br>Semáforo: <b>${r[1]}</b> · Riesgo: <b>${fmtNum(r[0],1)}/100</b><br>Anomalía lluvia: ${fmtSign(r[3],1)} mm<br>Población 2022: ${c.population_2022.toLocaleString("es-EC")}`
+        : `${feat.properties.canton}`;
+      layer.bindTooltip(tip, { sticky: true });
+      layer.on("click", () => { SELECTED_PCODE = pcode; refreshMapAndDetails(false); });
+    }
+  }).addTo(MAP);
+  if (zoomToSelected && targetLayer) MAP.fitBounds(targetLayer.getBounds(), { maxZoom: 10, padding: [24, 24] });
+
+  // Top 15 table
+  const tbody = document.getElementById("top-table-body");
+  tbody.innerHTML = rows.slice(0, 15).map((r, i) => `
+    <tr class="clickable" data-pcode="${r.pcode}">
+      <td>${i + 1}</td><td><strong>${r.canton}</strong></td><td>${r.provincia}</td><td>${r.region}</td>
+      <td><span class="badge" style="background:${TIER_COLORS[r.level]}">${r.level}</span></td>
+      <td>${fmtNum(r.risk, 1)}</td><td>${fmtSign(r.anom_mm, 1)}</td><td>${r.population_2022.toLocaleString("es-EC")}</td>
+    </tr>
+  `).join("");
+  tbody.querySelectorAll("tr").forEach(tr => {
+    tr.addEventListener("click", () => { SELECTED_PCODE = tr.dataset.pcode; refreshMapAndDetails(true); });
+  });
+
+  // Selected canton card
+  const sel = rows.find(r => r.pcode === SELECTED_PCODE) || rows[0];
+  if (!sel) return;
+  document.getElementById("canton-title").textContent = `${sel.canton} · ${sel.provincia}`;
+  document.getElementById("canton-badge").innerHTML =
+    `<span class="badge" style="background:${TIER_COLORS[sel.level]}">SEMÁFORO ${sel.level.toUpperCase()} · ${fmtNum(sel.risk, 1)} / 100</span> <span style="font-size:0.78rem;color:var(--muted);">${sel.target_label}</span>`;
+  document.getElementById("canton-kpis").innerHTML = `
+    <div class="mini-kpi"><div class="ml">Anomalía lluvia</div><div class="mv">${fmtSign(sel.anom_mm,1)} mm (${fmtSign(sel.anom_pct,0)}%)</div></div>
+    <div class="mini-kpi"><div class="ml">Lluvia est. / Normal</div><div class="mv">${fmtNum(sel.fc_mm,0)} / ${fmtNum(sel.clim_mm,0)} mm</div></div>
+    <div class="mini-kpi"><div class="ml">Población 2022</div><div class="mv">${sel.population_2022.toLocaleString("es-EC")}</div></div>
+    <div class="mini-kpi"><div class="ml">Elevación media</div><div class="mv">${fmtNum(sel.elevation_mean_m,0)} m</div></div>
+  `;
+  document.getElementById("canton-recs").innerHTML = (RECS[sel.level] || RECS.Amarillo).map(x => `<li>${x}</li>`).join("");
+
+  Plotly.newPlot("chart-comp", [{
+    type: "bar", orientation: "h",
+    y: ["Riesgo (R)", "Exposición (E)", "Densidad (D)", "Zonas bajas (L)", "Peligro (H)"],
+    x: [sel.risk, sel.exposure_score, sel.density_score, sel.lowland_score, sel.hazard],
+    marker: { color: [TIER_COLORS[sel.level], "#0c4a6e", "#0284c7", "#0ea5e9", "#f97316"] },
+    text: [sel.risk, sel.exposure_score, sel.density_score, sel.lowland_score, sel.hazard].map(v => fmtNum(v, 1)),
+    textposition: "outside"
+  }], {
+    margin: { l: 98, r: 28, t: 8, b: 26 },
+    xaxis: { range: [0, 112] },
+    plot_bgcolor: "#fff", paper_bgcolor: "#fff"
+  }, { displayModeBar: false, responsive: true });
+}
+
+function downloadCantonPdf() {
+  const { jsPDF } = window.jspdf;
+  const riskMap = getActiveRiskMap();
+  const c = SITE.cantons[SELECTED_PCODE];
+  const r = riskMap[SELECTED_PCODE];
+  if (!c || !r) return;
+  const model = document.getElementById("ctrl-model").value;
+  const doc = new jsPDF({ unit: "pt", format: "letter" });
+  doc.setFillColor(15, 39, 67);
+  doc.rect(0, 0, 612, 74, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(17);
+  doc.text("ALERTA NIÑO EC · Boletín Cantonal", 36, 36);
+  doc.setFontSize(11);
+  doc.text(`${c.canton} (${c.provincia}, ${c.region}) — PCODE ${c.pcode}`, 36, 56);
+
+  doc.setFillColor(TIER_COLORS[r[1]] || "#64748b");
+  doc.roundedRect(455, 18, 122, 38, 6, 6, "F");
+  doc.setFontSize(10);
+  doc.text(`SEMÁFORO ${r[1].toUpperCase()}`, 516, 34, { align: "center" });
+  doc.setFontSize(13);
+  doc.text(`${fmtNum(r[0], 1)} / 100`, 516, 50, { align: "center" });
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(9.5);
+  doc.text(`Modelo: ${model}   |   Horizonte: ${r[7]}   |   ONI: ${fmtSign(SITE.meta.latest_oni)} °C   |   RONI: ${fmtSign(SITE.meta.latest_roni)} °C   |   Niño 1+2: ${fmtSign(SITE.meta.latest_nino12)} °C`, 36, 98);
+
+  doc.autoTable({
+    startY: 112,
+    head: [["Indicador", "Valor", "Indicador", "Valor"]],
+    body: [
+      ["Índice de riesgo compuesto", `${fmtNum(r[0],1)} / 100 (${r[1]})`, "Población (Censo 2022)", `${c.population_2022.toLocaleString("es-EC")} hab.`],
+      ["Anomalía lluvia pronosticada", `${fmtSign(r[3],1)} mm (${fmtSign(r[4],1)}%)`, "Densidad poblacional", `${fmtNum(c.pop_density_hab_km2,1)} hab/km²`],
+      ["Lluvia estimada / Normal", `${fmtNum(r[5],1)} / ${fmtNum(r[6],1)} mm`, "Elevación media (DEM)", `${fmtNum(c.elevation_mean_m,0)} m s.n.m.`],
+      ["Peligro (H)", fmtNum(r[2],1), "Exposición (E = 0.55L + 0.45D)", fmtNum(c.exposure_score,1)],
+      ["Zonas bajas (L)", fmtNum(c.lowland_score,1), "Densidad (D)", fmtNum(c.density_score,1)]
+    ],
+    theme: "grid",
+    headStyles: { fillColor: [15, 39, 67] },
+    styles: { fontSize: 9, cellPadding: 6 }
+  });
+
+  const prov = SITE.provinces[c.prov_pcode];
+  if (prov && prov.fc_dates && prov.fc_dates.length) {
+    const startY = doc.lastAutoTable.finalY + 20;
+    doc.setFontSize(11);
+    doc.text(`Pronóstico provincial a 1–6 meses — ${c.provincia}`, 36, startY);
+    const ratio = c.canton_wet_ratio || 1;
+    doc.autoTable({
+      startY: startY + 8,
+      head: [["Mes", "Horizonte", "Normal (mm)", "Ensemble (mm)", "GB (mm)", "TFT-LSTM (mm)"]],
+      body: prov.fc_dates.map((d, i) => [
+        d, `+${prov.fc_horizons[i]}m`,
+        fmtNum((prov.fc_clim[i] || 0) * ratio, 1),
+        fmtNum(((prov.fc_clim[i] || 0) + (prov.fc_ens[i] || 0)) * ratio, 1),
+        fmtNum(((prov.fc_clim[i] || 0) + (prov.fc_gb[i] || 0)) * ratio, 1),
+        fmtNum(((prov.fc_clim[i] || 0) + (prov.fc_tft[i] || 0)) * ratio, 1)
+      ]),
+      theme: "striped",
+      headStyles: { fillColor: [12, 74, 110] },
+      styles: { fontSize: 8.5 }
+    });
+  }
+
+  let y = doc.lastAutoTable.finalY + 24;
+  doc.setFontSize(11);
+  doc.text(`Acciones recomendadas — Nivel ${r[1].toUpperCase()}`, 36, y);
+  y += 16;
+  doc.setFontSize(9.2);
+  (RECS[r[1]] || RECS.Amarillo).forEach(line => {
+    doc.text(`• ${line}`, 42, y, { maxWidth: 530 });
+    y += 18;
+  });
+
+  doc.setFontSize(7.8);
+  doc.setTextColor(100, 116, 139);
+  doc.text("Limitaciones: Herramienta técnica abierta; NO reemplaza las alertas oficiales de SNGR, INAMHI ni ERFEN. No incluye modelado hidrodinámico de cuencas.", 36, 742, { maxWidth: 540 });
+  doc.text(`Generado desde https://jordanvt18.github.io/alerta-nino-ec/ · ${SITE.meta.generated_at_utc}`, 36, 758);
+  const safe = c.canton.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  doc.save(`alerta_nino_${safe}.pdf`);
+}
+
+function renderEnso() {
+  const e = SITE.enso;
+  const shapes = e.test_events.map(ev => ({
+    type: "rect", xref: "x", yref: "paper", x0: ev.start, x1: ev.end, y0: 0, y1: 1,
+    fillcolor: "rgba(254, 202, 202, 0.35)", line: { width: 0 }
+  }));
+  const traces = [
+    { x: e.dates, y: e.oni, name: "ONI (ERSSTv6)", line: { color: "#dc2626", width: 1.8 }, xaxis: "x", yaxis: "y" },
+    { x: e.dates, y: e.roni, name: "RONI (Oficial PNS 26-05)", line: { color: "#ea580c", width: 1.4, dash: "dash" }, xaxis: "x", yaxis: "y" },
+    { x: e.dates, y: e.nino12_anom, name: "Niño 1+2 (Costa EC)", line: { color: "#0f766e", width: 1.4 }, xaxis: "x2", yaxis: "y2" },
+    { x: e.dates, y: e.nino34_anom, name: "Niño 3.4 (Pacífico central)", line: { color: "#4f46e5", width: 1.2 }, xaxis: "x2", yaxis: "y2" }
+  ];
+  const layout = {
+    grid: { rows: 2, columns: 1, pattern: "independent", roworder: "top to bottom" },
+    yaxis: { domain: [0.46, 1], title: "ONI / RONI (°C)" },
+    xaxis: { anchor: "y", showticklabels: false },
+    yaxis2: { domain: [0, 0.38], title: "SST Anom. (°C)" },
+    xaxis2: { anchor: "y2" },
+    shapes: [
+      ...shapes,
+      { type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: 0.5, y1: 0.5, line: { color: "#ef4444", dash: "dot", width: 1 } },
+      { type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: -0.5, y1: -0.5, line: { color: "#2563eb", dash: "dot", width: 1 } },
+      { type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: 1.5, y1: 1.5, line: { color: "#991b1b", dash: "dot", width: 1 } }
+    ],
+    legend: { orientation: "h", y: 1.07 },
+    margin: { l: 55, r: 20, t: 38, b: 36 },
+    hovermode: "x unified"
+  };
+  Plotly.newPlot("chart-enso", traces, layout, { responsive: true });
+
+  document.getElementById("enso-table-body").innerHTML = e.recent_table.map(r => `
+    <tr><td>${r.date}</td><td>${fmtSign(r.oni)}</td><td>${fmtSign(r.roni)}</td><td>${fmtSign(r.nino12_anom)}</td><td>${fmtSign(r.nino34_anom)}</td><td>${r.oni_phase}</td><td>${r.oni_intensity}</td></tr>
+  `).join("");
+}
+
+function setupRainTab() {
+  const sel = document.getElementById("rain-prov");
+  const list = Object.values(SITE.provinces).sort((a, b) => a.provincia.localeCompare(b.provincia));
+  list.forEach(p => sel.add(new Option(`${p.provincia} (${p.region})`, p.pcode)));
+  const guayas = list.find(p => p.provincia === "Guayas");
+  if (guayas) sel.value = guayas.pcode;
+
+  const update = () => {
+    const mode = document.getElementById("rain-mode").value;
+    document.getElementById("wrap-rain-ev").style.display = mode === "bt" ? "flex" : "none";
+    document.getElementById("wrap-rain-h").style.display = mode === "bt" ? "flex" : "none";
+    renderRainChart();
+  };
+  ["rain-prov","rain-mode","rain-ev","rain-h"].forEach(id => document.getElementById(id).addEventListener("change", update));
+  update();
+}
+
+function renderRainChart() {
+  const pcode = document.getElementById("rain-prov").value;
+  const prov = SITE.provinces[pcode];
+  const mode = document.getElementById("rain-mode").value;
+  if (!prov) return;
+
+  if (mode === "op") {
+    const ensMm = prov.fc_clim.map((c, i) => Math.max(0, c + (prov.fc_ens[i] || 0)));
+    const ensLo = prov.fc_clim.map((c, i) => Math.max(0, c + (prov.fc_ens_lo[i] || 0)));
+    const ensHi = prov.fc_clim.map((c, i) => Math.max(0, c + (prov.fc_ens_hi[i] || 0)));
+    const gbMm = prov.fc_clim.map((c, i) => Math.max(0, c + (prov.fc_gb[i] || 0)));
+    const tftMm = prov.fc_clim.map((c, i) => Math.max(0, c + (prov.fc_tft[i] || 0)));
+
+    Plotly.newPlot("chart-rain", [
+      { x: prov.obs_dates, y: prov.obs_mm, name: "Observado (CHIRPS v2)", line: { color: "#0f172a", width: 2.2 } },
+      { x: prov.fc_dates, y: prov.fc_clim, name: "Normal climatológica", line: { color: "#94a3b8", dash: "dot", width: 1.6 } },
+      { x: [...prov.fc_dates, ...[...prov.fc_dates].reverse()], y: [...ensHi, ...[...ensLo].reverse()], fill: "toself", fillcolor: "rgba(2,132,199,0.16)", line: { color: "transparent" }, name: "Banda 80% (conformal)" },
+      { x: prov.fc_dates, y: ensMm, name: "Ensemble (GB + TFT-LSTM)", line: { color: "#0284c7", width: 2.6 }, mode: "lines+markers" },
+      { x: prov.fc_dates, y: gbMm, name: "Gradient Boosting", line: { color: "#f97316", dash: "dash", width: 1.6 } },
+      { x: prov.fc_dates, y: tftMm, name: "TFT-LSTM (PyTorch)", line: { color: "#7c3aed", dash: "dashdot", width: 1.6 } }
+    ], {
+      title: `Pronóstico operativo 1–6 meses — ${prov.provincia}`,
+      yaxis: { title: "Precipitación mensual (mm)" },
+      legend: { orientation: "h", y: 1.1 },
+      hovermode: "x unified",
+      margin: { l: 55, r: 20, t: 62, b: 40 }
+    }, { responsive: true });
+  } else {
+    const ev = document.getElementById("rain-ev").value;
+    const h = document.getElementById("rain-h").value;
+    const bt = prov.backtest && prov.backtest[ev] && prov.backtest[ev][h];
+    if (!bt) return;
+    Plotly.newPlot("chart-rain", [
+      { type: "bar", x: bt.dates, y: bt.obs, name: "Anomalía observada (CHIRPS v2)", marker: { color: "rgba(15,23,42,0.72)" } },
+      { x: bt.dates, y: bt.ens, name: "Ensemble (GB + TFT)", line: { color: "#0284c7", width: 2.4 }, mode: "lines+markers" },
+      { x: bt.dates, y: bt.gb, name: "Gradient Boosting", line: { color: "#f97316", dash: "dash", width: 1.6 } },
+      { x: bt.dates, y: bt.tft, name: "TFT-LSTM", line: { color: "#7c3aed", dash: "dot", width: 1.6 } },
+      { x: bt.dates, y: bt.pers, name: "Persistencia", line: { color: "#94a3b8", width: 1.2 } }
+    ], {
+      title: `Validación fuera de muestra — ${prov.provincia} · El Niño ${ev} (h=+${h}m)`,
+      yaxis: { title: "Anomalía de precipitación (mm/mes)" },
+      legend: { orientation: "h", y: 1.1 },
+      hovermode: "x unified",
+      margin: { l: 55, r: 20, t: 62, b: 40 }
+    }, { responsive: true });
+  }
+}
+
+function setupValidationTab() {
+  const sel = document.getElementById("val-slice");
+  const renderSlice = () => {
+    const rows = SITE.metrics[sel.value] || [];
+    document.getElementById("metrics-table-body").innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.slice_value}</td><td><strong>${r.model}</strong></td><td>${r.n_samples.toLocaleString("es-EC")}</td>
+        <td>${fmtNum(r.mae_mm,2)}</td><td>${fmtNum(r.rmse_mm,2)}</td>
+        <td style="color:${r.skill_score_mae > 0 ? '#15803d' : '#b91c1c'};font-weight:600;">${fmtSign(r.skill_score_mae,3)}</td>
+        <td>${fmtSign(r.skill_score_rmse,3)}</td><td>${fmtNum(r.pearson_r,3)}</td><td>${fmtNum((r.wet_extreme_hit_rate||0)*100,1)}%</td>
+      </tr>
+    `).join("");
+
+    const models = [...new Set(rows.filter(r => r.model !== "Climatología").map(r => r.model))];
+    const slices = [...new Set(rows.map(r => r.slice_value))];
+    Plotly.newPlot("chart-skill", models.map(m => ({
+      type: "bar", name: m, x: slices,
+      y: slices.map(sv => {
+        const hit = rows.find(r => r.model === m && r.slice_value === sv);
+        return hit ? hit.skill_score_mae : 0;
+      })
+    })), {
+      barmode: "group",
+      title: "Skill Score MAE vs Climatología (> 0 supera la climatología)",
+      yaxis: { title: "1 - MAE / MAE_clim" },
+      shapes: [{ type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#0f172a", width: 1.2 } }],
+      legend: { orientation: "h", y: 1.15 },
+      margin: { l: 55, r: 20, t: 60, b: 48 }
+    }, { responsive: true });
+  };
+  sel.addEventListener("change", renderSlice);
+  renderSlice();
+
+  // Benchmark
+  const b = SITE.benchmark;
+  if (b && b.benchmarks) {
+    document.getElementById("bench-caption").textContent =
+      `${b.dataset_rows.toLocaleString("es-EC")} filas CHIRPS v2 · Pandas ${b.pandas_version} vs Polars ${b.polars_version} · Equivalencia numérica: ${b.all_equivalent ? "✅ Sí" : "⚠️ No"}`;
+    Plotly.newPlot("chart-bench", [
+      { type: "bar", name: "Pandas (s)", x: b.benchmarks.map(x => x.operation), y: b.benchmarks.map(x => x.pandas_sec), marker: { color: "#64748b" } },
+      { type: "bar", name: "Polars (s)", x: b.benchmarks.map(x => x.operation), y: b.benchmarks.map(x => x.polars_sec), marker: { color: "#0284c7" } }
+    ], { barmode: "group", yaxis: { title: "Segundos (menor es mejor)" }, margin: { l: 48, r: 12, t: 16, b: 48 }, legend: { orientation: "h", y: 1.12 } }, { responsive: true });
+    document.getElementById("bench-table-body").innerHTML = b.benchmarks.map(x => `
+      <tr><td>${x.label}</td><td>${fmtNum(x.pandas_sec,3)}</td><td><strong>${fmtNum(x.polars_sec,3)}</strong></td><td style="color:#0f766e;font-weight:700;">${fmtNum(x.speedup_polars_vs_pandas,2)}×</td></tr>
+    `).join("");
+  }
+
+  // INAMHI vs CHIRPS cross-validation
+  const xv = SITE.xval;
+  if (xv && xv.stations_compared) {
+    document.getElementById("xval-summary").innerHTML =
+      `<strong>${xv.stations_compared}</strong> estaciones (${xv.total_station_months.toLocaleString("es-EC")} estación-meses) · r agrupado: <strong>${fmtNum(xv.pooled_pearson_r,3)}</strong> · MAE: <strong>${fmtNum(xv.pooled_mae_mm,1)} mm</strong> · Sesgo: <strong>${fmtSign(xv.pooled_bias_mm,1)} mm</strong>`;
+    document.getElementById("xval-table-body").innerHTML = (xv.details || []).map(d => `
+      <tr><td>${d.station_name}</td><td>${d.prov_pcode}</td><td>${d.months_overlap}</td><td><strong>${fmtNum(d.pearson_r,3)}</strong></td><td>${fmtNum(d.mae_mm,1)}</td><td>${fmtSign(d.bias_mm,1)}</td></tr>
+    `).join("");
+  }
+
+  // Manifest
+  document.getElementById("manifest-table-body").innerHTML = (SITE.manifest || []).map(m => `
+    <tr><td><code>${m.dataset}</code></td><td>${m.provider}</td><td>${m.downloaded_at_utc}</td><td>${fmtNum(m.size_kb,1)}</td><td><code>${m.sha256_prefix}</code></td></tr>
+  `).join("");
+}
+
+init();
+</script>
+</body>
+</html>

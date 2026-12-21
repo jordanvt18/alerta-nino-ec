@@ -14,6 +14,7 @@ from alerta_nino_ec.data.exposure import fetch_and_process_exposure
 from alerta_nino_ec.data.noaa_enso import fetch_and_process_enso
 from alerta_nino_ec.data.precipitation import fetch_and_process_precipitation
 from alerta_nino_ec.models.evaluation import train_and_evaluate_all
+from alerta_nino_ec.pages.build_site import build_github_pages
 from alerta_nino_ec.reports.pdf_generator import generate_canton_pdf_report
 from alerta_nino_ec.risk.composite_index import compute_and_save_cantonal_risk
 
@@ -51,7 +52,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "command",
-        choices=["fetch-all", "benchmark", "train", "risk", "sample-pdf", "run-all"],
+        choices=[
+            "fetch-all",
+            "benchmark",
+            "train",
+            "risk",
+            "sample-pdf",
+            "build-pages",
+            "run-all",
+        ],
         help="Pipeline stage to execute.",
     )
     parser.add_argument("--force", action="store_true", help="Force re-download of raw files.")
@@ -87,6 +96,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command in ("sample-pdf", "run-all"):
         _generate_sample_pdf("EC0901")
+
+    if args.command in ("build-pages", "run-all"):
+        build_github_pages(DEFAULT_PATHS)
 
     return 0
 

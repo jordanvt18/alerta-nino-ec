@@ -3,10 +3,8 @@
     "boundaries_raw": {
       "cantons_count": 224,
       "cantons_non_znd": 221,
-      "downloaded_at_utc": "2026-12-21T17:40:51.536484+00:00",
-      "fallback_notes": [
-        "GADM 4.1 timed out or unreachable from environment"
-      ],
+      "downloaded_at_utc": "2026-12-21T18:09:42.355799+00:00",
+      "fallback_notes": [],
       "local_path": "data/raw/boundaries/ecu_admin_boundaries.geojson.zip",
       "provider": "HDX OCHA COD-AB (IGM/INEC)",
       "provinces_count": 24,
@@ -17,7 +15,7 @@
     "canton_exposure": {
       "cantons_total": 224,
       "census_match_rate_non_znd": 1.0,
-      "downloaded_at_utc": "2026-12-21T17:43:49.669546+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:45.680707+00:00",
       "local_path": "data/processed/canton_exposure.parquet",
       "population_total": 16975680,
       "provider": "INEC Censo 2022 + Open-Meteo DEM (Copernicus/SRTM)",
@@ -28,10 +26,8 @@
     "cantons_geojson": {
       "cantons_count": 224,
       "cantons_non_znd": 221,
-      "downloaded_at_utc": "2026-12-21T17:40:51.699137+00:00",
-      "fallback_notes": [
-        "GADM 4.1 timed out or unreachable from environment"
-      ],
+      "downloaded_at_utc": "2026-12-21T18:09:42.541079+00:00",
+      "fallback_notes": [],
       "local_path": "data/processed/ecuador_cantons.geojson",
       "provider": "HDX OCHA COD-AB (IGM/INEC)",
       "provinces_count": 24,
@@ -40,7 +36,7 @@
       "source_url": "https://data.humdata.org/dataset/ab3c7592-3b0c-41cd-999a-2919a6b243f2/resource/51ef1668-c404-4473-b994-ca6696344526/download/ecu_admin_boundaries.geojson.zip"
     },
     "censo2022_raw": {
-      "downloaded_at_utc": "2026-12-21T17:43:49.667236+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:45.678943+00:00",
       "local_path": "data/raw/exposure/censo2022_poblacion_canton.csv",
       "provider": "INEC Censo 2022 Tabulado 1.1 (public CSV mirror)",
       "sha256": "38b1c9540985df86ad3ad0b9438a30cb67193f1d152118c6e7642644348b48dd",
@@ -48,7 +44,7 @@
       "source_url": "https://raw.githubusercontent.com/jordanvt18/riesgo-sismico-ecuador/main/data/raw/censo2022_poblacion_canton.csv"
     },
     "chirps_subnat_raw": {
-      "downloaded_at_utc": "2026-12-21T17:41:06.095161+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:45.339486+00:00",
       "inamhi_ckan_probe": {
         "error": "Client error '403 Forbidden' for url 'https://www.datosabiertos.gob.ec/api/3/action/package_show?id=precipitacion-total-mensual'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
         "reachable": false
@@ -60,7 +56,7 @@
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv"
     },
     "enso_processed": {
-      "downloaded_at_utc": "2026-12-21T17:40:31.111814+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:37.102560+00:00",
       "end_date": "2026-11-01",
       "latest_oni": 2.73,
       "latest_roni": 2.15,
@@ -72,7 +68,7 @@
       "start_date": "1950-01-01"
     },
     "inamhi_ghcn_monthly": {
-      "downloaded_at_utc": "2026-12-21T17:41:02.624173+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:43.757270+00:00",
       "inamhi_ckan_probe": {
         "error": "Client error '403 Forbidden' for url 'https://www.datosabiertos.gob.ec/api/3/action/package_show?id=precipitacion-total-mensual'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
         "reachable": false
@@ -87,7 +83,7 @@
       "stations_with_prcp": 15
     },
     "noaa_ersst5_nino": {
-      "downloaded_at_utc": "2026-12-21T17:40:30.833752+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:36.945943+00:00",
       "local_path": "data/raw/noaa/ersst5.nino.mth.91-20.ascii",
       "provider": "NOAA CPC",
       "sha256": "bedcd0683c07f7ccb2ae358a90cb39d57413dcc8881027e0c30a1811f6d58012",
@@ -95,7 +91,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/ersst5.nino.mth.91-20.ascii"
     },
     "noaa_oni": {
-      "downloaded_at_utc": "2026-12-21T17:40:30.551948+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:36.940097+00:00",
       "local_path": "data/raw/noaa/oni.ascii.txt",
       "provider": "NOAA CPC",
       "sha256": "437ecb9a1775e8954a4cb88abbf52d6f436077b0e3799c637228d364768c14e8",
@@ -103,7 +99,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
     },
     "noaa_rel_mthsst": {
-      "downloaded_at_utc": "2026-12-21T17:40:30.907085+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:36.947851+00:00",
       "local_path": "data/raw/noaa/rel_mthsst9120.txt",
       "provider": "NOAA CPC",
       "sha256": "b799fa05e5d95f220ef30f8d816c7bb7f278a3e3b1b298606f3a7b29d2a5e676",
@@ -111,7 +107,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/rel_mthsst9120.txt"
     },
     "noaa_roni": {
-      "downloaded_at_utc": "2026-12-21T17:40:30.624477+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:36.942571+00:00",
       "local_path": "data/raw/noaa/RONI.ascii.txt",
       "provider": "NOAA CPC",
       "sha256": "76abd371c18128cdb89e3fd2111ab112d76b0272d0b02209d1afae39769de61c",
@@ -119,7 +115,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
     },
     "noaa_sstoi": {
-      "downloaded_at_utc": "2026-12-21T17:40:30.759786+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:36.944217+00:00",
       "local_path": "data/raw/noaa/sstoi.indices",
       "provider": "NOAA CPC",
       "sha256": "9e562a689c1ae1ca81553f571b81b6056cf0a4db3859a70537d22eaf2536ddbc",
@@ -127,37 +123,35 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/sstoi.indices"
     },
     "precip_cantonal_monthly": {
-      "cantons": 216,
-      "downloaded_at_utc": "2026-12-21T17:41:06.269368+00:00",
+      "cantons": 219,
+      "downloaded_at_utc": "2026-12-21T18:09:45.507784+00:00",
       "end_date": "2026-11-01",
       "local_path": "data/processed/precipitation_cantonal_monthly.parquet",
       "provider": "CHIRPS v2 via WFP/HDX",
-      "rows": 119016,
-      "sha256": "f2ceb9b7db86327a9eb3fc539002d1cf78035e093750438844c1f82ab3aa85db",
-      "size_bytes": 867573,
+      "rows": 120669,
+      "sha256": "750942eeac391259349a455ee0e910c74dfd1ff8b3f6d8ee06bf9467027d6cbe",
+      "size_bytes": 954467,
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv",
       "start_date": "1981-01-01"
     },
     "precip_provincial_monthly": {
-      "downloaded_at_utc": "2026-12-21T17:41:06.264413+00:00",
+      "downloaded_at_utc": "2026-12-21T18:09:45.502653+00:00",
       "end_date": "2026-11-01",
       "local_path": "data/processed/precipitation_provincial_monthly.parquet",
-      "parquet_partitions": 1058,
+      "parquet_partitions": 1104,
       "provider": "CHIRPS v2 via WFP/HDX",
-      "provinces": 23,
-      "rows": 12673,
-      "sha256": "722ddb2fdb11d5ac3e0bc55a3bed50608dd9593a3ca6305e7bd2b8d340cbadcf",
-      "size_bytes": 140199,
+      "provinces": 24,
+      "rows": 13224,
+      "sha256": "d17ed778ff2d67837344acec37b86a0037c5ef9e707315090fd91054e7dabb6d",
+      "size_bytes": 147384,
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv",
       "start_date": "1981-01-01"
     },
     "provinces_geojson": {
       "cantons_count": 224,
       "cantons_non_znd": 221,
-      "downloaded_at_utc": "2026-12-21T17:40:51.696790+00:00",
-      "fallback_notes": [
-        "GADM 4.1 timed out or unreachable from environment"
-      ],
+      "downloaded_at_utc": "2026-12-21T18:09:42.539069+00:00",
+      "fallback_notes": [],
       "local_path": "data/processed/ecuador_provinces.geojson",
       "provider": "HDX OCHA COD-AB (IGM/INEC)",
       "provinces_count": 24,
@@ -167,5 +161,5 @@
     }
   },
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-21T17:43:49.669546+00:00"
+  "updated_at_utc": "2026-12-21T18:09:45.680707+00:00"
 }

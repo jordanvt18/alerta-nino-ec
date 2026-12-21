@@ -20,7 +20,7 @@ keywords = [
     "forecasting",
     "polars",
     "pytorch",
-    "streamlit",
+    "github-pages",
     "chirps",
 ]
 classifiers = [
@@ -46,9 +46,6 @@ dependencies = [
     "geopandas>=1.0",
     "shapely>=2.0",
     "pyproj>=3.6",
-    "streamlit>=1.40",
-    "folium>=0.18",
-    "streamlit-folium>=0.23",
     "plotly>=5.24",
     "matplotlib>=3.9",
     "reportlab>=4.2",
@@ -99,7 +96,6 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*.py" = ["D"]
-"app/*.py" = ["D"]
 
 [tool.mypy]
 python_version = "3.11"

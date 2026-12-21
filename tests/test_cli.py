@@ -33,13 +33,24 @@ def test_cli_parser_and_dispatch(monkeypatch: Any) -> None:
         cli, "compute_and_save_cantonal_risk", lambda *_a, **_k: called.append("risk")
     )
     monkeypatch.setattr(cli, "_generate_sample_pdf", lambda *_a, **_k: called.append("pdf"))
+    monkeypatch.setattr(cli, "build_github_pages", lambda *_a, **_k: called.append("pages"))
 
     assert cli.main(["fetch-all"]) == 0
     assert called == ["enso", "boundaries", "precip", "exposure"]
 
     called.clear()
     assert cli.main(["run-all", "--epochs", "2", "--repeats", "1"]) == 0
-    assert called == ["enso", "boundaries", "precip", "exposure", "bench", "train", "risk", "pdf"]
+    assert called == [
+        "enso",
+        "boundaries",
+        "precip",
+        "exposure",
+        "bench",
+        "train",
+        "risk",
+        "pdf",
+        "pages",
+    ]
 
 
 def test_generate_sample_pdf_temp_paths(tmp_path: Path, monkeypatch: Any) -> None:

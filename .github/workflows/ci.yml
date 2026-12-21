@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   quality-and-tests:
-    name: Test & Lint (Python ${{ matrix.python-version }})
+    name: Test, Lint & Pages Check (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -39,10 +39,10 @@ jobs:
         run: uv sync --frozen
 
       - name: Ruff lint
-        run: uv run ruff check src/ app/ tests/
+        run: uv run ruff check src/ tests/
 
       - name: Ruff format check
-        run: uv run ruff format --check src/ app/ tests/
+        run: uv run ruff format --check src/ tests/
 
       - name: Mypy type check
         run: uv run mypy src/
@@ -54,14 +54,9 @@ jobs:
             --cov-report=term-missing \
             --cov-fail-under=70
 
-  docker-build:
-    name: Docker CPU Build Check
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: quality-and-tests
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Build Docker image
-        run: docker build --build-arg TORCH_VARIANT=cpu -t alerta-nino-ec:ci .
+      - name: Verify GitHub Pages site rebuild
+        run: |
+          uv run alerta-nino build-pages
+          test -s docs/index.html
+          test -f docs/.nojekyll
+          python -c "import json; d = json.load(open('docs/data/site_data.json', encoding='utf-8')); assert len(d['provinces']) == 24 and len(d['cantons']) >= 220"

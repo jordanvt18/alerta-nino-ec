@@ -198,6 +198,17 @@ def aggregate_chirps_dekads_polars(raw_csv_path: Path, adm_level: int) -> pl.Dat
         )
         .with_columns(
             pl.col("date").str.to_date("%Y-%m-%d").alias("dekad_date"),
+            pl.col("n_pixels").fill_null(1.0).clip(lower_bound=1.0).alias("w_px"),
+        )
+        .group_by(["PCODE", "dekad_date"])
+        .agg(
+            ((pl.col("rfh") * pl.col("w_px")).sum() / pl.col("w_px").sum()).alias("rfh"),
+            ((pl.col("rfh_avg") * pl.col("w_px")).sum() / pl.col("w_px").sum()).alias("rfh_avg"),
+            pl.col("w_px").sum().alias("n_pixels"),
+            pl.when(pl.col("version").eq("prelim").any())
+            .then(pl.lit("prelim"))
+            .otherwise(pl.lit("final"))
+            .alias("version"),
         )
         .with_columns(
             pl.col("dekad_date").dt.year().cast(pl.Int32).alias("year"),
