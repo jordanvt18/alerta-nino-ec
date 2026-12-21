@@ -1,0 +1,67 @@
+name: Alerta Niño EC CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    name: Test & Lint (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Ruff lint
+        run: uv run ruff check src/ app/ tests/
+
+      - name: Ruff format check
+        run: uv run ruff format --check src/ app/ tests/
+
+      - name: Mypy type check
+        run: uv run mypy src/
+
+      - name: Pytest with coverage
+        run: |
+          uv run pytest tests/ \
+            --cov=src/alerta_nino_ec \
+            --cov-report=term-missing \
+            --cov-fail-under=70
+
+  docker-build:
+    name: Docker CPU Build Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: quality-and-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build --build-arg TORCH_VARIANT=cpu -t alerta-nino-ec:ci .

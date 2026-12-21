@@ -1,0 +1,205 @@
+{
+  "device_used": "cpu",
+  "test_events": [
+    "1997-98",
+    "2015-16",
+    "2023-24"
+  ],
+  "horizons": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "train_sequences": 8142,
+  "val_sequences": 2415,
+  "latest_origin_date": "2026-11-01",
+  "tft_history": {
+    "train_loss": [
+      0.6858,
+      0.65845,
+      0.64141,
+      0.63106,
+      0.62208,
+      0.61239,
+      0.60087,
+      0.59492,
+      0.59076,
+      0.58469,
+      0.58109
+    ],
+    "val_loss": [
+      0.73818,
+      0.75456,
+      0.74112,
+      0.7556,
+      0.74279,
+      0.7417,
+      0.7412,
+      0.74623,
+      0.74303,
+      0.74454,
+      0.74828
+    ]
+  },
+  "gb_top_features_h1": {
+    "nino12_anom_lag2": 0.00692,
+    "nino12_minus_34": 0.00506,
+    "nino34_anom_lag3": 0.00498,
+    "nino12_x_tgt_sin": 0.00378,
+    "roni_diff1": 0.0034,
+    "nino34_anom_lag5": 0.00253,
+    "oni_x_tgt_cos": 0.00252,
+    "lon": 0.00168,
+    "oni_lag4": 0.00167,
+    "nino12_x_tgt_cos": 0.00154,
+    "oni_diff1": 0.0015,
+    "nino12_anom_lag3": 0.0014,
+    "nino12_anom_lag6": 0.00138,
+    "oni_x_tgt_sin": 0.00118,
+    "nino12_anom_lag4": 0.00115
+  },
+  "gb_top_features_h3": {
+    "nino12_anom_lag6": 0.00988,
+    "nino34_anom_lag6": 0.00433,
+    "oni_lag4": 0.00365,
+    "nino12_x_tgt_cos": 0.00324,
+    "nino12_anom": 0.00315,
+    "oni_lag6": 0.00292,
+    "nino12_roll3": 0.00267,
+    "nino4_anom": 0.00249,
+    "nino34_anom_lag1": 0.00243,
+    "nino34_anom_diff3": 0.00219,
+    "oni_coastal_x": 0.00185,
+    "oni_x_tgt_cos": 0.00162,
+    "oni_x_tgt_sin": 0.00141,
+    "nino34_anom_lag2": 0.00132,
+    "nino12_anom_lag1": 0.00096
+  },
+  "overall_metrics": [
+    {
+      "slice_type": "overall",
+      "slice_value": "Todos los eventos El Niño",
+      "model": "Climatología",
+      "n_samples": 6624,
+      "mae_mm": 48.11,
+      "rmse_mm": 89.96,
+      "skill_score_mae": -0.0001,
+      "skill_score_rmse": -0.0,
+      "pearson_r": 0.0,
+      "wet_extreme_hit_rate": 0.0
+    },
+    {
+      "slice_type": "overall",
+      "slice_value": "Todos los eventos El Niño",
+      "model": "Persistencia",
+      "n_samples": 6624,
+      "mae_mm": 69.95,
+      "rmse_mm": 124.47,
+      "skill_score_mae": -0.4539,
+      "skill_score_rmse": -0.3836,
+      "pearson_r": 0.2309,
+      "wet_extreme_hit_rate": 0.7121
+    },
+    {
+      "slice_type": "overall",
+      "slice_value": "Todos los eventos El Niño",
+      "model": "Gradient Boosting",
+      "n_samples": 6624,
+      "mae_mm": 46.05,
+      "rmse_mm": 77.61,
+      "skill_score_mae": 0.0428,
+      "skill_score_rmse": 0.1373,
+      "pearson_r": 0.5153,
+      "wet_extreme_hit_rate": 0.7861
+    },
+    {
+      "slice_type": "overall",
+      "slice_value": "Todos los eventos El Niño",
+      "model": "TFT-LSTM (PyTorch)",
+      "n_samples": 6624,
+      "mae_mm": 48.61,
+      "rmse_mm": 82.25,
+      "skill_score_mae": -0.0104,
+      "skill_score_rmse": 0.0857,
+      "pearson_r": 0.3734,
+      "wet_extreme_hit_rate": 0.8088
+    },
+    {
+      "slice_type": "overall",
+      "slice_value": "Todos los eventos El Niño",
+      "model": "Ensemble (GB + TFT)",
+      "n_samples": 6624,
+      "mae_mm": 45.94,
+      "rmse_mm": 76.76,
+      "skill_score_mae": 0.0451,
+      "skill_score_rmse": 0.1468,
+      "pearson_r": 0.5023,
+      "wet_extreme_hit_rate": 0.8226
+    }
+  ],
+  "costa_metrics": [
+    {
+      "slice_type": "costa_overall",
+      "slice_value": "Costa (todos los eventos)",
+      "model": "Climatología",
+      "n_samples": 2016,
+      "mae_mm": 72.06,
+      "rmse_mm": 138.63,
+      "skill_score_mae": 0.0,
+      "skill_score_rmse": -0.0,
+      "pearson_r": 0.0,
+      "wet_extreme_hit_rate": 0.0
+    },
+    {
+      "slice_type": "costa_overall",
+      "slice_value": "Costa (todos los eventos)",
+      "model": "Persistencia",
+      "n_samples": 2016,
+      "mae_mm": 110.0,
+      "rmse_mm": 188.63,
+      "skill_score_mae": -0.5265,
+      "skill_score_rmse": -0.3607,
+      "pearson_r": 0.1231,
+      "wet_extreme_hit_rate": 0.7898
+    },
+    {
+      "slice_type": "costa_overall",
+      "slice_value": "Costa (todos los eventos)",
+      "model": "Gradient Boosting",
+      "n_samples": 2016,
+      "mae_mm": 69.29,
+      "rmse_mm": 116.62,
+      "skill_score_mae": 0.0385,
+      "skill_score_rmse": 0.1588,
+      "pearson_r": 0.4613,
+      "wet_extreme_hit_rate": 0.806
+    },
+    {
+      "slice_type": "costa_overall",
+      "slice_value": "Costa (todos los eventos)",
+      "model": "TFT-LSTM (PyTorch)",
+      "n_samples": 2016,
+      "mae_mm": 67.06,
+      "rmse_mm": 119.96,
+      "skill_score_mae": 0.0695,
+      "skill_score_rmse": 0.1347,
+      "pearson_r": 0.4031,
+      "wet_extreme_hit_rate": 0.7811
+    },
+    {
+      "slice_type": "costa_overall",
+      "slice_value": "Costa (todos los eventos)",
+      "model": "Ensemble (GB + TFT)",
+      "n_samples": 2016,
+      "mae_mm": 65.4,
+      "rmse_mm": 112.89,
+      "skill_score_mae": 0.0924,
+      "skill_score_rmse": 0.1857,
+      "pearson_r": 0.4626,
+      "wet_extreme_hit_rate": 0.7923
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+services:
+  dashboard:
+    build:
+      context: .
+      target: runtime
+      args:
+        TORCH_VARIANT: ${TORCH_VARIANT:-cpu}
+    container_name: alerta-nino-ec-dashboard
+    ports:
+      - "${STREAMLIT_PORT:-8501}:8501"
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+      - ./data/manifests:/app/data/manifests:ro
+      - ./models:/app/models:ro
+      - ./reports:/app/reports:ro
+    environment:
+      - PYTHONPATH=/app/src
+      - TORCH_DEVICE=${TORCH_DEVICE:-auto}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 20s
+
+  pipeline:
+    build:
+      context: .
+      target: runtime
+      args:
+        TORCH_VARIANT: cpu
+    container_name: alerta-nino-ec-pipeline
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+    environment:
+      - PYTHONPATH=/app/src
+      - TORCH_DEVICE=cpu
+    command: ["alerta-nino", "run-all"]
+    profiles:
+      - pipeline
+
+  trainer-gpu:
+    build:
+      context: .
+      target: runtime
+      args:
+        TORCH_VARIANT: cu124
+    container_name: alerta-nino-ec-trainer-gpu
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+    environment:
+      - PYTHONPATH=/app/src
+      - TORCH_DEVICE=cuda
+    command: ["alerta-nino", "train", "--device", "cuda", "--epochs", "100"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    profiles:
+      - gpu
+
+  jupyter:
+    build:
+      context: .
+      target: dev
+      args:
+        TORCH_VARIANT: cpu
+    container_name: alerta-nino-ec-jupyter
+    ports:
+      - "${JUPYTER_PORT:-8888}:8888"
+    volumes:
+      - ./notebooks:/app/notebooks
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+    command: >
+      jupyter lab --ip=0.0.0.0 --port=8888 --no-browser
+      --NotebookApp.token='${JUPYTER_TOKEN:-alerta-nino-ec}'
+    profiles:
+      - dev

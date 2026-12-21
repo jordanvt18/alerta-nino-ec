@@ -1,0 +1,68 @@
+{
+  "dataset_rows": 408538,
+  "dataset_file": "ecu-rainfall-subnat-full.csv",
+  "pandas_version": "3.1.2",
+  "polars_version": "2.2.0",
+  "cpu_count": 4,
+  "warmup_runs": 1,
+  "timed_repeats": 5,
+  "all_equivalent": true,
+  "benchmarks": [
+    {
+      "operation": "io_csv_to_parquet",
+      "label": "Lectura CSV + Escritura/Lectura Parquet (zstd)",
+      "pandas_sec": 1.3519,
+      "pandas_std": 0.3536,
+      "pandas_peak_mb": 0.82,
+      "pandas_rss_delta_mb": 29.93,
+      "polars_sec": 0.2869,
+      "polars_std": 0.0799,
+      "polars_peak_mb": 0.01,
+      "polars_rss_delta_mb": 100.29,
+      "speedup_polars_vs_pandas": 4.71,
+      "equivalent": true
+    },
+    {
+      "operation": "groupby_climatology",
+      "label": "Agregación mensual + Climatología + Anomalía",
+      "pandas_sec": 1.4969,
+      "pandas_std": 0.0096,
+      "pandas_peak_mb": 82.99,
+      "pandas_rss_delta_mb": 14.13,
+      "polars_sec": 0.1112,
+      "polars_std": 0.0129,
+      "polars_peak_mb": 0.0,
+      "polars_rss_delta_mb": 51.49,
+      "speedup_polars_vs_pandas": 13.47,
+      "equivalent": true
+    },
+    {
+      "operation": "join_and_lags",
+      "label": "Join temporal ENSO + Lags (1-6m) + Rolling 3m",
+      "pandas_sec": 0.3836,
+      "pandas_std": 0.0041,
+      "pandas_peak_mb": 22.92,
+      "pandas_rss_delta_mb": 0.0,
+      "polars_sec": 0.0331,
+      "polars_std": 0.002,
+      "polars_peak_mb": 0.01,
+      "polars_rss_delta_mb": 18.73,
+      "speedup_polars_vs_pandas": 11.57,
+      "equivalent": true
+    },
+    {
+      "operation": "full_pipeline",
+      "label": "Pipeline completo (agregación + join + lags)",
+      "pandas_sec": 2.0416,
+      "pandas_std": 0.1457,
+      "pandas_peak_mb": 83.0,
+      "pandas_rss_delta_mb": 59.14,
+      "polars_sec": 0.1516,
+      "polars_std": 0.0104,
+      "polars_peak_mb": 0.01,
+      "polars_rss_delta_mb": 43.79,
+      "speedup_polars_vs_pandas": 13.47,
+      "equivalent": true
+    }
+  ]
+}
