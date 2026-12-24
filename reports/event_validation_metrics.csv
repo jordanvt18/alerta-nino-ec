@@ -2,90 +2,90 @@ slice_type,slice_value,model,n_samples,mae_mm,rmse_mm,skill_score_mae,skill_scor
 overall,Todos los eventos El Niño,Climatología,6912,47.22,88.36,0.0,-0.0,0.0,0.0
 overall,Todos los eventos El Niño,Persistencia,6912,68.52,122.23,-0.4512,-0.3833,0.2309,0.7138
 overall,Todos los eventos El Niño,Gradient Boosting,6912,45.29,76.85,0.041,0.1303,0.5198,0.8029
-overall,Todos los eventos El Niño,TFT-LSTM (PyTorch),6912,45.05,77.21,0.0459,0.1262,0.4806,0.7701
-overall,Todos los eventos El Niño,Ensemble (GB + TFT),6912,44.04,74.79,0.0673,0.1536,0.5265,0.8276
+overall,Todos los eventos El Niño,TFT-LSTM (PyTorch),6912,45.24,77.19,0.042,0.1264,0.4855,0.7989
+overall,Todos los eventos El Niño,Ensemble (GB + TFT),6912,44.23,74.93,0.0633,0.152,0.5271,0.8362
 event,1997-98,Climatología,2304,69.0,126.79,0.0,0.0,0.0,0.0
 event,1997-98,Persistencia,2304,80.69,138.35,-0.1694,-0.0912,0.2974,0.7725
 event,1997-98,Gradient Boosting,2304,45.75,81.14,0.337,0.3601,0.7282,0.8663
-event,1997-98,TFT-LSTM (PyTorch),2304,49.25,87.81,0.2862,0.3075,0.7151,0.7944
-event,1997-98,Ensemble (GB + TFT),2304,45.72,82.45,0.3373,0.3497,0.7396,0.8503
+event,1997-98,TFT-LSTM (PyTorch),2304,48.52,86.36,0.2968,0.3189,0.7197,0.8293
+event,1997-98,Ensemble (GB + TFT),2304,45.56,81.94,0.3398,0.3537,0.74,0.8603
 event,2015-16,Climatología,2304,36.05,55.03,0.0001,-0.0001,0.0,0.0
 event,2015-16,Persistencia,2304,46.18,67.91,-0.281,-0.234,0.1994,0.3384
 event,2015-16,Gradient Boosting,2304,46.19,73.22,-0.2813,-0.3305,0.2608,0.5051
-event,2015-16,TFT-LSTM (PyTorch),2304,46.62,73.32,-0.2931,-0.3323,0.2535,0.2879
-event,2015-16,Ensemble (GB + TFT),2304,45.72,71.11,-0.2681,-0.2922,0.2709,0.399
+event,2015-16,TFT-LSTM (PyTorch),2304,47.34,74.16,-0.3133,-0.3477,0.2503,0.3131
+event,2015-16,Ensemble (GB + TFT),2304,46.08,71.58,-0.2783,-0.3008,0.2688,0.4192
 event,2023-24,Climatología,2304,36.61,65.73,-0.0,-0.0,0.0,0.0
 event,2023-24,Persistencia,2304,78.7,145.15,-1.1498,-1.2084,0.0341,0.7426
 event,2023-24,Gradient Boosting,2304,43.92,75.98,-0.1996,-0.156,0.0853,0.7944
-event,2023-24,TFT-LSTM (PyTorch),2304,39.28,69.28,-0.073,-0.054,0.1594,0.9019
-event,2023-24,Ensemble (GB + TFT),2304,40.69,70.19,-0.1116,-0.0678,0.1326,0.9426
+event,2023-24,TFT-LSTM (PyTorch),2304,39.84,70.12,-0.0883,-0.0668,0.1584,0.9204
+event,2023-24,Ensemble (GB + TFT),2304,41.05,70.74,-0.1213,-0.0762,0.1318,0.9444
 horizon,h=1,Climatología,1152,47.22,88.36,0.0,-0.0,0.0,0.0
 horizon,h=1,Persistencia,1152,55.53,103.51,-0.176,-0.1715,0.4473,0.7655
 horizon,h=1,Gradient Boosting,1152,39.85,66.2,0.156,0.2507,0.6569,0.9483
-horizon,h=1,TFT-LSTM (PyTorch),1152,42.81,69.86,0.0935,0.2094,0.6165,0.9241
-horizon,h=1,Ensemble (GB + TFT),1152,40.62,66.91,0.1398,0.2428,0.6494,0.9345
+horizon,h=1,TFT-LSTM (PyTorch),1152,43.11,70.24,0.0871,0.2051,0.6151,0.931
+horizon,h=1,Ensemble (GB + TFT),1152,40.8,67.1,0.136,0.2407,0.6485,0.9379
 horizon,h=2,Climatología,1152,47.22,88.36,0.0,-0.0,0.0,0.0
 horizon,h=2,Persistencia,1152,65.24,115.32,-0.3815,-0.3051,0.3407,0.7552
 horizon,h=2,Gradient Boosting,1152,40.59,67.31,0.1404,0.2382,0.6382,0.8483
-horizon,h=2,TFT-LSTM (PyTorch),1152,42.76,71.47,0.0944,0.1912,0.5727,0.8241
-horizon,h=2,Ensemble (GB + TFT),1152,40.64,67.76,0.1393,0.2332,0.63,0.8621
+horizon,h=2,TFT-LSTM (PyTorch),1152,43.1,72.0,0.0872,0.1851,0.5649,0.8414
+horizon,h=2,Ensemble (GB + TFT),1152,40.84,67.98,0.1352,0.2306,0.6273,0.8724
 horizon,h=3,Climatología,1152,47.22,88.36,0.0,-0.0,0.0,0.0
 horizon,h=3,Persistencia,1152,70.71,124.44,-0.4974,-0.4084,0.2288,0.7103
 horizon,h=3,Gradient Boosting,1152,43.73,75.6,0.0739,0.1444,0.5455,0.8172
-horizon,h=3,TFT-LSTM (PyTorch),1152,50.04,87.91,-0.0596,0.0051,0.3733,0.7448
-horizon,h=3,Ensemble (GB + TFT),1152,45.66,79.65,0.0329,0.0986,0.4804,0.8448
+horizon,h=3,TFT-LSTM (PyTorch),1152,50.41,88.41,-0.0676,-0.0005,0.3817,0.8172
+horizon,h=3,Ensemble (GB + TFT),1152,46.0,80.07,0.0259,0.0938,0.4814,0.8621
 horizon,h=4,Climatología,1152,47.22,88.36,0.0,-0.0,0.0,0.0
 horizon,h=4,Persistencia,1152,74.57,130.02,-0.5792,-0.4715,0.1425,0.7276
 horizon,h=4,Gradient Boosting,1152,46.11,77.33,0.0235,0.1249,0.4801,0.8069
-horizon,h=4,TFT-LSTM (PyTorch),1152,45.62,78.46,0.0338,0.112,0.4544,0.7276
-horizon,h=4,Ensemble (GB + TFT),1152,44.81,76.18,0.0511,0.1378,0.4911,0.7862
+horizon,h=4,TFT-LSTM (PyTorch),1152,45.68,78.03,0.0326,0.117,0.4647,0.7793
+horizon,h=4,Ensemble (GB + TFT),1152,44.97,76.1,0.0477,0.1387,0.4944,0.8034
 horizon,h=5,Climatología,1152,47.22,88.36,0.0,-0.0,0.0,0.0
 horizon,h=5,Persistencia,1152,74.16,130.74,-0.5705,-0.4796,0.1112,0.6724
 horizon,h=5,Gradient Boosting,1152,52.39,89.23,-0.1095,-0.0099,0.4076,0.6931
-horizon,h=5,TFT-LSTM (PyTorch),1152,45.18,78.47,0.0432,0.112,0.4368,0.7034
-horizon,h=5,Ensemble (GB + TFT),1152,47.35,80.54,-0.0028,0.0885,0.437,0.8034
+horizon,h=5,TFT-LSTM (PyTorch),1152,45.14,77.92,0.0439,0.1181,0.4517,0.7172
+horizon,h=5,Ensemble (GB + TFT),1152,47.5,80.65,-0.0058,0.0872,0.4421,0.8069
 horizon,h=6,Climatología,1152,47.22,88.36,0.0,-0.0,0.0,0.0
 horizon,h=6,Persistencia,1152,70.94,127.06,-0.5024,-0.4379,0.1113,0.6517
 horizon,h=6,Gradient Boosting,1152,49.04,82.85,-0.0385,0.0623,0.4384,0.7034
-horizon,h=6,TFT-LSTM (PyTorch),1152,43.9,75.77,0.0704,0.1425,0.5032,0.6966
-horizon,h=6,Ensemble (GB + TFT),1152,45.18,76.55,0.0431,0.1337,0.4811,0.7345
+horizon,h=6,TFT-LSTM (PyTorch),1152,43.96,75.21,0.0689,0.1489,0.5093,0.7069
+horizon,h=6,Ensemble (GB + TFT),1152,45.29,76.52,0.0408,0.134,0.4839,0.7345
 region,Amazonía,Climatología,1728,51.93,65.92,0.0,-0.0,0.0,0.0
 region,Amazonía,Persistencia,1728,61.5,79.67,-0.1842,-0.2086,0.2041,0.4423
 region,Amazonía,Gradient Boosting,1728,49.29,62.39,0.0508,0.0535,0.2663,0.5769
-region,Amazonía,TFT-LSTM (PyTorch),1728,50.33,64.06,0.0308,0.0282,0.2162,0.5064
-region,Amazonía,Ensemble (GB + TFT),1728,49.26,62.39,0.0514,0.0535,0.2766,0.609
+region,Amazonía,TFT-LSTM (PyTorch),1728,51.14,64.92,0.0152,0.0152,0.2208,0.5833
+region,Amazonía,Ensemble (GB + TFT),1728,49.66,62.78,0.0436,0.0476,0.2797,0.6346
 region,Costa,Climatología,2016,72.06,138.63,0.0,-0.0,0.0,0.0
 region,Costa,Persistencia,2016,110.0,188.63,-0.5265,-0.3607,0.1231,0.7898
 region,Costa,Gradient Boosting,2016,69.81,118.03,0.0312,0.1486,0.4682,0.7998
-region,Costa,TFT-LSTM (PyTorch),2016,66.34,116.64,0.0794,0.1586,0.4421,0.7935
-region,Costa,Ensemble (GB + TFT),2016,65.73,113.51,0.0879,0.1812,0.4788,0.8209
+region,Costa,TFT-LSTM (PyTorch),2016,66.26,116.3,0.0805,0.1611,0.4474,0.8072
+region,Costa,Ensemble (GB + TFT),2016,65.95,113.66,0.0848,0.1801,0.4795,0.8259
 region,Insular,Climatología,288,5.75,16.33,0.0005,0.0002,0.0,0.0
 region,Insular,Persistencia,288,10.01,20.44,-0.7414,-0.2515,0.1088,0.9242
 region,Insular,Gradient Boosting,288,5.35,12.76,0.0703,0.2187,0.6169,0.8182
-region,Insular,TFT-LSTM (PyTorch),288,6.2,15.41,-0.0781,0.0565,0.2573,0.7727
-region,Insular,Ensemble (GB + TFT),288,5.69,13.98,0.0113,0.1442,0.483,0.8182
+region,Insular,TFT-LSTM (PyTorch),288,6.13,15.18,-0.0667,0.0707,0.2949,0.7727
+region,Insular,Ensemble (GB + TFT),288,5.66,13.87,0.016,0.1509,0.4953,0.8182
 region,Sierra,Climatología,2880,31.15,51.5,-0.0001,-0.0,0.0,0.0
 region,Sierra,Persistencia,2880,49.56,84.26,-0.591,-0.6361,0.1204,0.6681
 region,Sierra,Gradient Boosting,2880,29.71,45.51,0.0463,0.1163,0.4396,0.8543
-region,Sierra,TFT-LSTM (PyTorch),2880,30.87,47.94,0.009,0.0692,0.379,0.8011
-region,Sierra,Ensemble (GB + TFT),2880,29.57,45.27,0.0507,0.1209,0.4425,0.8838
+region,Sierra,TFT-LSTM (PyTorch),2880,30.89,47.75,0.0085,0.0728,0.3932,0.8389
+region,Sierra,Ensemble (GB + TFT),2880,29.63,45.24,0.0489,0.1215,0.447,0.8936
 costa_event,Costa 1997-98,Climatología,672,133.53,212.27,-0.0,0.0,0.0,0.0
 costa_event,Costa 1997-98,Persistencia,672,152.83,229.82,-0.1445,-0.0827,0.0899,0.8354
 costa_event,Costa 1997-98,Gradient Boosting,672,73.03,128.47,0.4531,0.3948,0.6785,0.8354
-costa_event,Costa 1997-98,TFT-LSTM (PyTorch),672,80.71,139.83,0.3956,0.3412,0.6909,0.8229
-costa_event,Costa 1997-98,Ensemble (GB + TFT),672,72.51,130.75,0.457,0.384,0.7,0.8292
+costa_event,Costa 1997-98,TFT-LSTM (PyTorch),672,78.67,137.3,0.4109,0.3532,0.6974,0.8333
+costa_event,Costa 1997-98,Ensemble (GB + TFT),672,71.98,129.91,0.461,0.388,0.7008,0.8354
 costa_event,Costa 2015-16,Climatología,672,27.1,44.57,-0.0001,-0.0,0.0,0.0
 costa_event,Costa 2015-16,Persistencia,672,49.39,70.75,-0.8224,-0.5873,-0.0536,0.4062
 costa_event,Costa 2015-16,Gradient Boosting,672,64.74,104.92,-1.389,-1.354,0.0812,0.5625
-costa_event,Costa 2015-16,TFT-LSTM (PyTorch),672,60.22,99.97,-1.2223,-1.2429,0.101,0.2604
-costa_event,Costa 2015-16,Ensemble (GB + TFT),672,61.24,98.66,-1.2599,-1.2137,0.096,0.4167
+costa_event,Costa 2015-16,TFT-LSTM (PyTorch),672,61.08,101.05,-1.254,-1.2672,0.1022,0.3125
+costa_event,Costa 2015-16,Ensemble (GB + TFT),672,61.73,99.34,-1.2779,-1.2289,0.0965,0.4271
 costa_event,Costa 2023-24,Climatología,672,55.55,103.02,0.0001,-0.0,0.0,0.0
 costa_event,Costa 2023-24,Persistencia,672,127.78,221.19,-1.3003,-1.147,-0.0362,0.8553
 costa_event,Costa 2023-24,Gradient Boosting,672,71.66,119.49,-0.29,-0.1599,0.0172,0.8246
-costa_event,Costa 2023-24,TFT-LSTM (PyTorch),672,58.08,106.16,-0.0455,-0.0305,0.117,0.9561
-costa_event,Costa 2023-24,Ensemble (GB + TFT),672,63.43,108.74,-0.1419,-0.0556,0.0688,0.9737
+costa_event,Costa 2023-24,TFT-LSTM (PyTorch),672,59.02,107.32,-0.0625,-0.0417,0.117,0.9605
+costa_event,Costa 2023-24,Ensemble (GB + TFT),672,64.13,109.6,-0.1545,-0.0639,0.0696,0.9737
 costa_overall,Costa (todos los eventos),Climatología,2016,72.06,138.63,0.0,-0.0,0.0,0.0
 costa_overall,Costa (todos los eventos),Persistencia,2016,110.0,188.63,-0.5265,-0.3607,0.1231,0.7898
 costa_overall,Costa (todos los eventos),Gradient Boosting,2016,69.81,118.03,0.0312,0.1486,0.4682,0.7998
-costa_overall,Costa (todos los eventos),TFT-LSTM (PyTorch),2016,66.34,116.64,0.0794,0.1586,0.4421,0.7935
-costa_overall,Costa (todos los eventos),Ensemble (GB + TFT),2016,65.73,113.51,0.0879,0.1812,0.4788,0.8209
+costa_overall,Costa (todos los eventos),TFT-LSTM (PyTorch),2016,66.26,116.3,0.0805,0.1611,0.4474,0.8072
+costa_overall,Costa (todos los eventos),Ensemble (GB + TFT),2016,65.95,113.66,0.0848,0.1801,0.4795,0.8259
