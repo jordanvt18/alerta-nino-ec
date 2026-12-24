@@ -1,4 +1,4 @@
-"""Build self-contained static GitHub Pages site under ``docs/``."""
+"""Build self-contained, citizen-first static GitHub Pages site under ``docs/``."""
 
 from __future__ import annotations
 
@@ -18,7 +18,428 @@ from alerta_nino_ec.config import DEFAULT_PATHS, RISK_COLORS, TEST_EVENT_WINDOWS
 logger = logging.getLogger(__name__)
 
 REPO_URL = "https://github.com/jordanvt18/alerta-nino-ec"
+PAGES_URL = "https://jordanvt18.github.io/alerta-nino-ec/"
+SCHEDULE_LABEL = "Lunes y Jueves · 07:00 hora Ecuador (12:00 UTC)"
 TEMPLATE_PATH = Path(__file__).with_name("template.html")
+
+MONTH_NAMES_ES: dict[int, str] = {
+    1: "Ene",
+    2: "Feb",
+    3: "Mar",
+    4: "Abr",
+    5: "May",
+    6: "Jun",
+    7: "Jul",
+    8: "Ago",
+    9: "Sep",
+    10: "Oct",
+    11: "Nov",
+    12: "Dic",
+}
+
+EMERGENCY_CONTACTS: list[dict[str, str]] = [
+    {
+        "name": "ECU 911",
+        "role": "Emergencias inmediatas (inundaciones, rescates, deslizamientos, salud)",
+        "contact": "Llama al 911 (24/7, gratuito)",
+        "url": "https://www.ecu911.gob.ec/",
+    },
+    {
+        "name": "SNGR — Secretaría Nacional de Gestión de Riesgos",
+        "role": "Alertas oficiales, albergues temporales y estado de vías por cantón",
+        "contact": "Alertas y mapas oficiales",
+        "url": "https://www.gestionderiesgos.gob.ec/",
+    },
+    {
+        "name": "INAMHI",
+        "role": "Pronósticos diarios del tiempo, avisos de lluvias intensas y crecidas",
+        "contact": "Boletines meteorológicos",
+        "url": "https://servicios.inamhi.gob.ec/",
+    },
+    {
+        "name": "Comité Nacional ERFEN / INOCAR",
+        "role": "Monitoreo oceánico oficial del fenómeno El Niño frente a la costa ecuatoriana",
+        "contact": "Comunicados ERFEN",
+        "url": "https://www.inocar.mil.ec/",
+    },
+    {
+        "name": "MAG — Ministerio de Agricultura y Ganadería",
+        "role": (
+            "Recomendaciones para cultivos, ganado y seguro agrícola frente a excesos de lluvia"
+        ),
+        "contact": "Atención rural y agrícola",
+        "url": "https://www.agricultura.gob.ec/",
+    },
+]
+
+# Practical, plain-Spanish checklists tailored for Ecuador by profile, alert tier & terrain
+ACTION_PROFILES: dict[str, dict[str, Any]] = {
+    "hogar": {
+        "label": "Hogar y Familia",
+        "icon": "🏠",
+        "by_tier": {
+            "Verde": {
+                "baja": [
+                    "Limpia canaletas, sumideros y patios antes del pico de lluvias.",
+                    "Guarda documentos vitales (cédula, escrituras, carnés) en funda plástica.",
+                    "Ubica el punto alto o albergue más cercano en tu barrio.",
+                    "Sigue los avisos semanales de INAMHI y SNGR.",
+                ],
+                "andina": [
+                    "Revisa canales de agua lluvia en techos, patios y muros de contención.",
+                    "Observa si aparecen grietas nuevas en terrenos, veredas o laderas cercanas.",
+                    "Guarda documentos importantes en un lugar seco y accesible.",
+                    "Sigue los avisos semanales de INAMHI y SNGR.",
+                ],
+            },
+            "Amarillo": {
+                "baja": [
+                    "Eleva electrodomésticos, cables y tanques de gas sobre bloques o repisas.",
+                    (
+                        "Prepara mochila de emergencia (agua 3 días, linterna, pilas, botiquín, "
+                        "radio)."
+                    ),
+                    "Retira basura y escombros de alcantarillas frente a tu vivienda.",
+                    "Acuerda un punto de encuentro familiar y teléfonos de respaldo.",
+                ],
+                "andina": [
+                    "Evita construir o almacenar peso cerca de bordes de quebradas o taludes.",
+                    "Prepara mochila de emergencia (agua, linterna, botiquín, ropa seca, radio).",
+                    "Limpia acequias y desagües para que el agua no socave los cimientos.",
+                    "Identifica vías alternas si tu calle suele cerrarse por derrumbes.",
+                ],
+            },
+            "Naranja": {
+                "baja": [
+                    (
+                        "Coloca costales de arena en entradas bajas y desconecta breakers si entra "
+                        "agua."
+                    ),
+                    (
+                        "Traslada temporalmente adultos mayores, niños o personas con movilidad "
+                        "reducida."
+                    ),
+                    "Evita cruzar a pie o en moto calles inundadas o canales con corriente.",
+                    (
+                        "Elimina agua estancada en baldes y llantas para prevenir dengue y "
+                        "leptospirosis."
+                    ),
+                    "Mantén el celular cargado y escucha reportes del COE Cantonal y ECU 911.",
+                ],
+                "andina": [
+                    (
+                        "Vigila grietas, agua turbia brotando de laderas o inclinación de postes y "
+                        "árboles."
+                    ),
+                    (
+                        "Define una ruta rápida de salida hacia terreno firme si se escuchan "
+                        "ruidos del talud."
+                    ),
+                    "Evita circular de noche por vías de montaña con lluvia persistente.",
+                    (
+                        "Ten lista la mochila de emergencia junto a la puerta y coordina con tus "
+                        "vecinos."
+                    ),
+                ],
+            },
+            "Rojo": {
+                "baja": [
+                    (
+                        "Evacúa de forma preventiva si vives junto a ríos, esteros o zonas que ya "
+                        "se inundan."
+                    ),
+                    (
+                        "Corta energía eléctrica y llave de gas antes de salir de casa si hay "
+                        "riesgo de ingreso de agua."
+                    ),
+                    (
+                        "No camines ni conduzcas por agua que cubra las rodillas o supere la mitad "
+                        "de la llanta."
+                    ),
+                    (
+                        "Hierve o desinfecta el agua de consumo y usa botas de caucho para evitar "
+                        "infecciones."
+                    ),
+                    "Avisa a tu familia y reporta emergencias o personas aisladas al ECU 911.",
+                ],
+                "andina": [
+                    (
+                        "Evacúa de inmediato si observas grietas crecientes, derrumbes pequeños o "
+                        "desvío de quebradas."
+                    ),
+                    "Aléjate de laderas empinadas, muros húmedos y puentes sobre ríos crecidos.",
+                    "Desconecta energía eléctrica y gas si abandonas tu vivienda.",
+                    "Sigue únicamente indicaciones del COE Cantonal, SNGR y llama al ECU 911.",
+                ],
+            },
+        },
+    },
+    "agricultura": {
+        "label": "Agricultura y Ganadería",
+        "icon": "🌾",
+        "by_tier": {
+            "Verde": {
+                "baja": [
+                    (
+                        "Limpia canales de drenaje internos en parcelas de arroz, banano, cacao o "
+                        "maíz."
+                    ),
+                    "Revisa el estado de compuertas, alcantarillas y caminos de salida de cosecha.",
+                    "Consulta la fecha recomendada de siembra con técnicos locales del MAG.",
+                ],
+                "andina": [
+                    "Conserva cobertura vegetal y zanjas de desviación en parcelas con pendiente.",
+                    "Revisa el drenaje de invernaderos y bodegas de insumos agrícolas.",
+                    "Planifica cosechas considerando semanas más húmedas.",
+                ],
+            },
+            "Amarillo": {
+                "baja": [
+                    "Profundiza zanjas de drenaje y verifica bombas de achique y combustible.",
+                    "Monitorea hongos (sigatoka, monilia, pudriciones) por exceso de humedad.",
+                    "Ubica zonas altas para trasladar ganado y almacenar balanceado o semillas.",
+                ],
+                "andina": [
+                    (
+                        "Refuerza acequias de ladera y protege cultivos sensibles a exceso de agua "
+                        "y lancha."
+                    ),
+                    "Asegura techos de establos, galpones y depósitos de abono.",
+                    "Revisa acceso a potreros seguros lejos de quebradas crecidas.",
+                ],
+            },
+            "Naranja": {
+                "baja": [
+                    (
+                        "Traslada ganado, maquinaria y sacos de cosecha a zonas altas antes de "
+                        "lluvias fuertes."
+                    ),
+                    "Evita sembrar cultivos sensibles al anegamiento en vegas y bajos inundables.",
+                    "Refuerza bordes de piscinas camaroneras, estanques y muros de contención.",
+                    "Coordina con asociaciones rurales la limpieza colectiva de esteros y canales.",
+                ],
+                "andina": [
+                    (
+                        "Cosecha anticipadamente productos listos si tu vía de salida es propensa "
+                        "a derrumbes."
+                    ),
+                    "Retira ganado de pendientes saturadas y riberas de ríos andinos.",
+                    "Almacena insumos secos en tarimas elevadas y protege reservorios de riego.",
+                ],
+            },
+            "Rojo": {
+                "baja": [
+                    (
+                        "Prioriza salvar al ganado, equipos esenciales y la seguridad de los "
+                        "trabajadores."
+                    ),
+                    (
+                        "Adelanta cosecha comercial si es posible y documenta pérdidas para seguro "
+                        "agrícola (MAG)."
+                    ),
+                    (
+                        "Cierra válvulas y asegura tanques de combustible o agroquímicos para "
+                        "evitar contaminación."
+                    ),
+                    (
+                        "No intentes cruzar esteros desbordados ni puentes debilitados con carga "
+                        "pesada."
+                    ),
+                ],
+                "andina": [
+                    (
+                        "Evacúa animales y personal de fincas ubicadas bajo laderas inestables o "
+                        "junto a ríos."
+                    ),
+                    (
+                        "Documenta afectaciones productivas con fotos/fecha para reportes al MAG y "
+                        "seguros."
+                    ),
+                    "Mantén reservas de forraje y agua limpia en zonas altas y firmes.",
+                ],
+            },
+        },
+    },
+    "gad": {
+        "label": "Municipio / GAD / Barrio",
+        "icon": "🏛️",
+        "by_tier": {
+            "Verde": {
+                "baja": [
+                    (
+                        "Realiza mantenimiento preventivo de alcantarillado pluvial, sumideros y "
+                        "ductos cajón."
+                    ),
+                    "Actualiza el mapa comunitario de familias vulnerables y posibles albergues.",
+                    (
+                        "Socializa números de emergencia (ECU 911) en chats barriales y juntas "
+                        "parroquiales."
+                    ),
+                ],
+                "andina": [
+                    "Inspecciona quebradas, alcantarillas viales y taludes críticos en parroquias.",
+                    "Actualiza la lista de hogares en zonas de pendiente o borde de río.",
+                    "Difunde contactos locales de respuesta comunitaria y ECU 911.",
+                ],
+            },
+            "Amarillo": {
+                "baja": [
+                    "Organiza mingas barriales para despejar esteros, canales y pasos de agua.",
+                    (
+                        "Verifica disponibilidad de bombas, volquetas, maquinaria y generadores "
+                        "eléctricos."
+                    ),
+                    "Revisa señalización en calles históricamente inundables.",
+                ],
+                "andina": [
+                    (
+                        "Realiza inspecciones técnicas en taludes, muros y puentes con "
+                        "antecedentes de daños."
+                    ),
+                    "Organiza mingas para limpiar cunetas, alcantarillas y bocas de quebrada.",
+                    "Prevé puntos de acopio y maquinaria para despeje rápido de vías.",
+                ],
+            },
+            "Naranja": {
+                "baja": [
+                    (
+                        "Convoca al COE Cantonal / comité barrial y activa turnos de monitoreo "
+                        "hidrológico."
+                    ),
+                    (
+                        "Preposiciona bombas de succión, costales, kits de higiene y colchonetas "
+                        "en albergues."
+                    ),
+                    "Coordina campañas preventivas contra dengue y saneamiento de agua potable.",
+                    (
+                        "Establece un canal único de avisos claros para la comunidad "
+                        "(WhatsApp/radio local)."
+                    ),
+                ],
+                "andina": [
+                    (
+                        "Activa monitoreo comunitario de quebradas, laderas y vías estratégicas de "
+                        "conexión."
+                    ),
+                    "Restringe temporalmente tránsito pesado o nocturno en tramos críticos.",
+                    (
+                        "Coordina albergues y atención médica para comunidades rurales que puedan "
+                        "quedar aisladas."
+                    ),
+                ],
+            },
+            "Rojo": {
+                "baja": [
+                    (
+                        "Activa COE Cantonal en sesión permanente y coordina evacuación preventiva "
+                        "en zonas bajas."
+                    ),
+                    (
+                        "Habilita albergues dignos con agua segura, salud, energía de respaldo y "
+                        "protección infantil."
+                    ),
+                    (
+                        "Asegura continuidad de hospitales, plantas de agua potable y rutas de "
+                        "abastecimiento."
+                    ),
+                    "Reporta daños y necesidades verificadas a SNGR para movilización de ayuda.",
+                ],
+                "andina": [
+                    (
+                        "Ejecuta cierre preventivo de vías en riesgo inminente de deslizamiento o "
+                        "colapso."
+                    ),
+                    "Evacúa familias de bordes de quebradas y taludes con señales de movimiento.",
+                    (
+                        "Asegura abastecimiento básico y atención médica en recintos aislados "
+                        "junto a SNGR."
+                    ),
+                ],
+            },
+        },
+    },
+    "escuela": {
+        "label": "Escuela y Movilidad",
+        "icon": "🏫",
+        "by_tier": {
+            "Verde": {
+                "baja": [
+                    (
+                        "Revisa techos, canaletas y drenajes de patios escolares antes de las "
+                        "lluvias fuertes."
+                    ),
+                    "Actualiza los contactos de emergencia de madres, padres y representantes.",
+                    "Realiza un ejercicio breve de evacuación por inundación con estudiantes.",
+                ],
+                "andina": [
+                    "Inspecciona muros perimetrales, techos y desagües del plantel.",
+                    "Actualiza teléfonos de emergencia y puntos seguros internos.",
+                    "Verifica condiciones de senderos y transporte escolar en zonas rurales.",
+                ],
+            },
+            "Amarillo": {
+                "baja": [
+                    "Eleva libros, equipos de computación y botiquines en aulas de planta baja.",
+                    "Identifica vías seguras alternas para la entrada y salida de estudiantes.",
+                    "Revisa cobertura de agua potable y control de vectores (mosquitos).",
+                ],
+                "andina": [
+                    "Observa filtraciones o grietas en muros cercanos a laderas y patios.",
+                    "Comunica protocolos de lluvia intensa a familias y transportistas escolares.",
+                    "Asegura señalización de rutas seguras dentro del plantel.",
+                ],
+            },
+            "Naranja": {
+                "baja": [
+                    (
+                        "Reorganiza horarios o traslada aulas vulnerables a pisos altos si se "
+                        "prevén aguaceros."
+                    ),
+                    "Planifica entrega ordenada de estudiantes si llueve a la hora de salida.",
+                    (
+                        "Evita el uso de transporte escolar por vías anegadas o puentes sin "
+                        "visibilidad."
+                    ),
+                ],
+                "andina": [
+                    (
+                        "Evalúa junto a autoridades educativas la seguridad de vías rurales "
+                        "expuestas a derrumbes."
+                    ),
+                    (
+                        "Cancela actividades en patios abiertos cerca de taludes o árboles altos "
+                        "durante tormentas."
+                    ),
+                    "Mantén activos los grupos de aviso rápido con padres y madres.",
+                ],
+            },
+            "Rojo": {
+                "baja": [
+                    (
+                        "Sigue disposiciones oficiales del Ministerio de Educación y COE sobre "
+                        "suspensión o virtualidad."
+                    ),
+                    (
+                        "Prioriza que ningún estudiante ni docente cruce calles inundadas o ríos "
+                        "crecidos."
+                    ),
+                    "Coordina con SNGR y GAD si el plantel debe habilitarse como albergue seguro.",
+                ],
+                "andina": [
+                    (
+                        "Aplica medidas oficiales de suspensión preventiva ante vías cortadas o "
+                        "deslizamientos."
+                    ),
+                    (
+                        "No utilices aulas junto a muros agrietados o laderas húmedas hasta "
+                        "inspección técnica."
+                    ),
+                    "Comunica decisiones con anticipación por radio y canales locales.",
+                ],
+            },
+        },
+    },
+}
 
 
 def _clean_num(val: Any, digits: int = 2) -> float | None:
@@ -40,6 +461,12 @@ def _round_coords(obj: Any, digits: int = 4) -> Any:
     return obj
 
 
+def _format_month_es(date_val: Any) -> str:
+    """Format a timestamp into short Spanish month-year label (e.g. ``Ene 2027``)."""
+    ts = pd.to_datetime(date_val)
+    return f"{MONTH_NAMES_ES.get(int(ts.month), str(ts.month))} {int(ts.year)}"
+
+
 def _export_compact_geojson(src_path: Path, dst_path: Path) -> int:
     """Export simplified cantons GeoJSON with minimal properties and rounded coords."""
     gdf = gpd.read_file(src_path).to_crs("EPSG:4326")
@@ -55,6 +482,62 @@ def _export_compact_geojson(src_path: Path, dst_path: Path) -> int:
         encoding="utf-8",
     )
     return len(raw_gj.get("features", []))
+
+
+def _build_national_summary(risk_op: pd.DataFrame, latest_enso: pd.Series) -> dict[str, Any]:
+    """Build plain-language national alert summary from Ensemble peak 1–3m risk table."""
+    sub = risk_op[
+        (risk_op["model"] == "Ensemble (GB + TFT)") & (risk_op["period_key"] == "peak_1_3m")
+    ].copy()
+    if sub.empty:
+        sub = risk_op.drop_duplicates("pcode").copy()
+
+    counts = {tier: int((sub["alert_level"] == tier).sum()) for tier in RISK_COLORS}
+    high_pop = int(sub.loc[sub["alert_level"].isin(["Rojo", "Naranja"]), "population_2022"].sum())
+    rojo_pop = int(sub.loc[sub["alert_level"] == "Rojo", "population_2022"].sum())
+    phase = str(latest_enso.get("oni_phase", "Neutral"))
+    intensity = str(latest_enso.get("oni_intensity", "Neutral"))
+    n_high = counts["Rojo"] + counts["Naranja"]
+
+    if phase == "El Niño" and n_high > 0:
+        headline = (
+            f"El Pacífico está en fase {intensity}: {n_high} cantones requieren atención "
+            f"alta (Rojo/Naranja) en los próximos 3 meses."
+        )
+        plain_status = (
+            "Las aguas frente a Ecuador están mucho más cálidas de lo normal. "
+            "Cuando esto ocurre, la Costa y zonas bajas suelen recibir lluvias "
+            "mucho más intensas y frecuentes de lo habitual."
+        )
+    elif phase == "La Niña":
+        headline = (
+            f"El Pacífico está en fase {intensity}: mantén vigilancia rutinaria "
+            "ante posibles variaciones de lluvia."
+        )
+        plain_status = (
+            "El océano se encuentra más frío de lo normal, por lo que en gran parte "
+            "de la Costa las lluvias suelen disminuir, aunque siempre pueden darse "
+            "tormentas locales fuertes."
+        )
+    else:
+        headline = (
+            f"Condiciones ENSO neutrales ({counts['Verde']} cantones en nivel bajo "
+            f"y {n_high} en atención alta)."
+        )
+        plain_status = (
+            "No hay un evento extremo activo en el océano, pero conviene mantener "
+            "limpios drenajes y revisar los boletines semanales oficiales."
+        )
+
+    return {
+        "counts": counts,
+        "total_cantons": int(len(sub)),
+        "high_alert_cantons": n_high,
+        "high_alert_population": high_pop,
+        "red_population": rojo_pop,
+        "headline": headline,
+        "plain_status": plain_status,
+    }
 
 
 def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
@@ -80,6 +563,7 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
     meta: dict[str, Any] = {
         "generated_at_utc": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "latest_enso_date": pd.to_datetime(latest_enso["date"]).strftime("%Y-%m"),
+        "latest_enso_label": _format_month_es(latest_enso["date"]),
         "latest_oni": _clean_num(latest_enso.get("oni"), 2),
         "latest_roni": _clean_num(latest_enso.get("roni"), 2),
         "latest_nino12": _clean_num(latest_n12.get("nino12_anom"), 2),
@@ -89,7 +573,12 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
         if not op_fc.empty
         else None,
         "repo_url": REPO_URL,
+        "pages_url": PAGES_URL,
+        "schedule_label": SCHEDULE_LABEL,
+        "actions_url": f"{REPO_URL}/actions/workflows/weekly-update.yml",
+        "ci_url": f"{REPO_URL}/actions",
         "risk_colors": RISK_COLORS,
+        "national_summary": _build_national_summary(risk_op, latest_enso),
     }
 
     enso_payload: dict[str, Any] = {
@@ -157,6 +646,7 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
             "obs_dates": [pd.to_datetime(d).strftime("%Y-%m") for d in hist_grp["date"]],
             "obs_mm": [_clean_num(v, 1) for v in hist_grp["precip_mm"]],
             "fc_dates": [pd.to_datetime(d).strftime("%Y-%m") for d in fc_grp["target_date"]],
+            "fc_labels": [_format_month_es(d) for d in fc_grp["target_date"]],
             "fc_horizons": [int(h) for h in fc_grp["horizon"]],
             "fc_clim": [_clean_num(v, 1) for v in fc_grp["y_clim_mean_mm"]],
             "fc_ens": [_clean_num(v, 1) for v in fc_grp["pred_ens_mm"]],
@@ -253,6 +743,8 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
 
     return {
         "meta": meta,
+        "action_profiles": ACTION_PROFILES,
+        "emergency_contacts": EMERGENCY_CONTACTS,
         "enso": enso_payload,
         "provinces": provinces_payload,
         "cantons": cantons_payload,

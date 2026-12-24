@@ -1,12 +1,15 @@
 # 🌧️ Alerta Niño EC
 
+[![CI](https://github.com/jordanvt18/alerta-nino-ec/actions/workflows/ci.yml/badge.svg)](https://github.com/jordanvt18/alerta-nino-ec/actions/workflows/ci.yml)
+[![Deploy GitHub Pages](https://github.com/jordanvt18/alerta-nino-ec/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/jordanvt18/alerta-nino-ec/actions/workflows/deploy-pages.yml)
+[![Actualización Lun/Jue 07:00 ECT](https://github.com/jordanvt18/alerta-nino-ec/actions/workflows/weekly-update.yml/badge.svg)](https://github.com/jordanvt18/alerta-nino-ec/actions/workflows/weekly-update.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Polars](https://img.shields.io/badge/Polars-2.2-0284c7.svg)](https://pola.rs/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-CPU-ee4c2c.svg)](https://pytorch.org/)
 [![GitHub Pages](https://img.shields.io/badge/Dashboard-GitHub%20Pages-0c4a6e.svg)](https://jordanvt18.github.io/alerta-nino-ec/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Dashboard interactivo en vivo (GitHub Pages):** <https://jordanvt18.github.io/alerta-nino-ec/>
+> **Herramienta ciudadana en vivo (GitHub Pages):** <https://jordanvt18.github.io/alerta-nino-ec/>
 >
 > **Español** · [English](#-english)
 
@@ -14,9 +17,24 @@
 
 ## 🇪🇸 Español
 
-**Alerta Niño EC** es un sistema reproducible de alerta temprana del fenómeno **El Niño** para Ecuador, publicado y actualizado automáticamente con **GitHub, GitHub Pages y GitHub Actions**. Integra índices oceánicos oficiales de **NOAA CPC** (`ONI`, `RONI`, `Niño 1+2`, `Niño 3.4`), precipitación histórica de estaciones **INAMHI/WMO** (vía GHCN-Daily) con respaldo satelital **CHIRPS v2** particionado en Parquet (`station_id/year`, `24` provincias / `1,104` particiones), límites administrativos provinciales y cantonales (**HDX OCHA COD-AB**, con intento primario **GADM 4.1**), exposición sociodemográfica y topográfica (**INEC Censo 2022** + **DEM Open-Meteo**), pronóstico a **1–6 meses** con baselines + **Gradient Boosting** + **TFT-LSTM (PyTorch)** y un tablero estático interactivo (**Leaflet + Plotly.js + jsPDF**) con **descarga de reporte PDF por cantón**.
+**Alerta Niño EC** transforma pronósticos climáticos complejos del fenómeno **El Niño** en **decisiones claras y accionables para cualquier persona en Ecuador**. Se publica y actualiza automáticamente **dos veces por semana (Lunes y Jueves, 07:00 hora Ecuador)** usando únicamente **GitHub, GitHub Pages y GitHub Actions**.
 
-> ⚠️ **Aviso:** Herramienta técnica abierta de apoyo a la decisión. **No reemplaza** las alertas oficiales de **SNGR**, **INAMHI** ni del Comité Nacional **ERFEN**.
+> ⚠️ **Aviso:** Herramienta abierta de prevención y apoyo a la decisión ciudadana. **No reemplaza** las alertas oficiales de **SNGR**, **INAMHI**, **ERFEN** ni **ECU 911**.
+
+### Impacto social: de los datos a la acción ciudadana
+
+Cualquier familia, agricultor, docente o junta parroquial puede usarla en menos de 30 segundos sin conocimientos técnicos:
+
+- **Buscador de cantón sin tildes y detección GPS local:** el botón *"Usar mi ubicación"* cruza tus coordenadas en el navegador contra los 224 polígonos cantonales (sin enviar tu ubicación a ningún servidor). También incluye accesos rápidos y enlaces compartibles (`?canton=...&perfil=...`).
+- **Semáforo visual de 4 niveles (Verde / Amarillo / Naranja / Rojo) en lenguaje simple:** explica por qué tu cantón está en alerta y si el riesgo principal es **inundación** (zonas bajas `< 300 m`) o **quebradas/deslizamientos** (zonas altas `≥ 300 m`).
+- **Calendario visual de lluvia a 6 meses:** muestra cuánto lloverá frente a lo normal mes a mes (`Ene 2027`, `Feb 2027`, etc.).
+- **Checklists interactivos por perfil (guardados en tu navegador):** listas prácticas adaptadas al nivel de alerta y terreno para **Hogar y Familia**, **Agricultura y Ganadería**, **Municipio / GAD / Barrio** y **Escuela y Movilidad**, con barra de progreso persistida en `localStorage`.
+- **Compartir y actuar rápido:** botón directo para **enviar el resumen por WhatsApp**, copiar el texto o descargar una **guía PDF ciudadana de 2 páginas** específica de tu cantón.
+- **Directorio oficial de emergencia en Ecuador:** enlaces y líneas directas a **ECU 911**, **SNGR**, **INAMHI**, **ERFEN / INOCAR** y **MAG**.
+
+### Base Técnica y Fuentes Abiertas
+
+Por debajo de la interfaz ciudadana corre un pipeline reproducible que integra índices oceánicos oficiales de **NOAA CPC** (`ONI`, `RONI`, `Niño 1+2`, `Niño 3.4`), precipitación histórica de estaciones **INAMHI/WMO** (vía GHCN-Daily) con respaldo satelital **CHIRPS v2** particionado en Parquet (`station_id/year`, `24` provincias / `1,104` particiones), límites administrativos provinciales y cantonales (**HDX OCHA COD-AB**, con intento primario **GADM 4.1**), exposición sociodemográfica y topográfica (**INEC Censo 2022** + **DEM Open-Meteo**) y pronóstico a **1–6 meses** con baselines + **Gradient Boosting** + **TFT-LSTM (PyTorch)**.
 
 ### Arquitectura
 
@@ -30,8 +48,8 @@ flowchart LR
     E --> G["Modelos h=1..6m<br/>Climatología · Persistencia<br/>HistGB · TFT-LSTM (PyTorch)"]
     G --> H["Validación por Eventos<br/>1997-98 · 2015-16 · 2023-24"]
     G --> I["Índice Compuesto Cantonal<br/>Verde / Amarillo / Naranja / Rojo"]
-    I --> J["GitHub Pages (docs/)<br/>Leaflet · Plotly.js · PDF Cantonal"]
-    K["GitHub Actions<br/>CI + Deploy Pages + Update Semanal"] --> D
+    I --> J["GitHub Pages (docs/)<br/>Guía Ciudadana · WhatsApp · GPS · PDF"]
+    K["GitHub Actions<br/>CI · Deploy Pages · Lun/Jue 07:00 ECT"] --> D
     K --> J
 ```
 
@@ -82,13 +100,13 @@ Distribución del semáforo cantonal (`Ensemble (GB + TFT)`, pico `1–3` meses,
 ```text
 ├── src/alerta_nino_ec/
 │   ├── config.py                  # Rutas, URLs verificadas, umbrales oficiales, ventanas test
-│   ├── cli.py                     # CLI: fetch-all, benchmark, train, risk, sample-pdf, build-pages, run-all
+│   ├── cli.py                     # CLI: fetch-all, update-live, benchmark, train, risk, sample-pdf, build-pages, run-all
 │   ├── data/                      # noaa_enso, boundaries, precipitation, exposure, manifest
 │   ├── benchmarks/                # pandas_vs_polars.py
 │   ├── features/                  # engineering.py (anti-fuga, lags, secuencias)
 │   ├── models/                    # baselines, gradient_boosting, deep_learning (TFT-LSTM), evaluation
 │   ├── risk/                      # composite_index.py (semáforo Verde/Amarillo/Naranja/Rojo)
-│   ├── reports/                   # pdf_generator.py (ReportLab + Matplotlib 2 páginas)
+│   ├── reports/                   # pdf_generator.py (guía ciudadana PDF de 2 páginas)
 │   └── pages/                     # build_site.py + template.html (generador GitHub Pages)
 ├── docs/                          # Sitio estático desplegado en GitHub Pages + Model Card
 ├── notebooks/                     # 4 cuadernos reproducibles y ejecutados con salidas
@@ -101,26 +119,35 @@ Distribución del semáforo cantonal (`Ensemble (GB + TFT)`, pico `1–3` meses,
 ```bash
 uv sync
 uv run alerta-nino run-all          # Descarga datos, benchmark, entrena, calcula riesgo y regenera docs/
+uv run alerta-nino update-live      # Actualización programada: refresca NOAA/CHIRPS y reutiliza capas estáticas
 uv run alerta-nino build-pages      # Regenera únicamente el sitio estático en docs/
 uv run ruff check src/ tests/
 uv run mypy src/
 uv run pytest tests/ --cov=src/alerta_nino_ec --cov-report=term-missing --cov-fail-under=70
 ```
 
-### Automatización en GitHub Actions
-- **`ci.yml`:** matriz Python `3.11` y `3.12` (`ruff`, `mypy`, `pytest --cov-fail-under=70` y reconstrucción de `docs/`).
-- **`deploy-pages.yml`:** despliega `docs/` en **GitHub Pages** en cada `push` a `main` que actualice el sitio.
-- **`weekly-update.yml`:** todos los lunes (`12:00 UTC`) descarga índices NOAA CPC y CHIRPS v2 actualizados, reentrena, recalcula riesgo, regenera `docs/`, hace commit y vuelve a publicar GitHub Pages.
+### Automatización en GitHub Actions (Node 24)
+- **`ci.yml` (`Alerta Niño EC CI`):** matriz Python `3.11` y `3.12` (`ruff`, `mypy`, `pytest --cov-fail-under=70`, reconstrucción de `docs/` y verificación de bloques ciudadanos).
+- **`deploy-pages.yml` (`Deploy GitHub Pages`):** despliega `docs/` en **GitHub Pages** en cada `push` a `main` que actualice el sitio.
+- **`weekly-update.yml` (`Actualización Automática Programada (Lun/Jue 07:00 ECT)`):** se ejecuta cada **lunes y jueves a las 07:00 hora Ecuador (`cron: "0 12 * * 1,4"`)** o bajo demanda (`workflow_dispatch`). Ejecuta `uv run alerta-nino update-live --epochs 40`, corre smoke tests, guarda cambios si los hay y republica **GitHub Pages**.
 
 ---
 
 ## 🇬🇧 English
 
-**Alerta Niño EC** is a reproducible El Niño early warning system for Ecuador, published and maintained solely with **GitHub, GitHub Pages, and GitHub Actions**. It combines official **NOAA CPC** ENSO indices (`ONI`, `RONI` per NWS PNS 26-05, `Niño 1+2`, `Niño 3.4`), historical Ecuador rainfall from **INAMHI/WMO** stations (GHCN-Daily) backed by **CHIRPS v2** subnational satellite-gauge data in Hive-partitioned Parquet (`station_id/year`, `24` provinces / `1,104` partitions), administrative boundaries (**GADM 4.1** primary with **HDX OCHA COD-AB** / **geoBoundaries** fallbacks), exposure metrics (**INEC Census 2022** population density + **Open-Meteo DEM** lowland elevation), **1–6 month** provincial rainfall anomaly forecasting (baselines, **HistGradientBoosting**, and a **PyTorch TFT-LSTM**), and an interactive static dashboard on **GitHub Pages** (**Leaflet + Plotly.js + client-side jsPDF**).
+**Alerta Niño EC** turns complex **El Niño** climate forecasts into **clear, plain-Spanish, actionable decisions for anyone in Ecuador**. It is published and automatically updated **every Monday and Thursday at 07:00 ECT (`12:00 UTC`)** using **GitHub, GitHub Pages, and GitHub Actions only**.
 
-**Live Dashboard:** <https://jordanvt18.github.io/alerta-nino-ec/>
+**Live Citizen App:** <https://jordanvt18.github.io/alerta-nino-ec/>
 
-> ⚠️ **Disclaimer:** Open technical decision-support tool. It does **not** replace official warnings issued by **SNGR**, **INAMHI**, or the **ERFEN** National Committee.
+> ⚠️ **Disclaimer:** Open civic early-warning decision-support tool. It does **not** replace official warnings issued by **SNGR**, **INAMHI**, **ERFEN**, or **ECU 911**.
+
+### Social Impact: From Climate Models to Everyday Action
+
+- **Local GPS canton detection & accent-insensitive search:** client-side ray-casting against all `224` canton polygons (zero coordinates ever leave the user's browser), quick city chips, and shareable deep links (`?canton=...&perfil=...`).
+- **4-tier visual semaphore (`Verde` / `Amarillo` / `Naranja` / `Rojo`):** explains risk in plain Spanish tailored to terrain (`< 300 m` flooding vs `≥ 300 m` landslides/ravines).
+- **6-month visual rainfall calendar** comparing expected monthly precipitation vs climatology.
+- **Interactive action checklists (`localStorage`):** practical steps for **Households**, **Agriculture & Livestock**, **Municipalities / Neighborhoods (GAD)**, and **Schools & Mobility**.
+- **One-tap sharing & PDF guide:** direct **WhatsApp** share (`wa.me`), copy summary, downloadable **2-page canton PDF guide**, and official Ecuador emergency directory (**ECU 911**, **SNGR**, **INAMHI**, **ERFEN/INOCAR**, **MAG**).
 
 ### Key Verified Highlights
 

@@ -1,20 +1,20 @@
-name: Weekly Climate Data & Forecast Update
+name: Actualización Automática Programada (Lun/Jue 07:00 ECT)
 
 on:
   schedule:
-    # Every Monday at 12:00 UTC (07:00 ECT)
-    - cron: "0 12 * * 1"
+    # Todos los lunes y jueves a las 12:00 UTC (07:00 hora de Ecuador, UTC-5)
+    - cron: "0 12 * * 1,4"
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: weekly-update
+  group: scheduled-climate-update
   cancel-in-progress: false
 
 jobs:
   update-data-and-forecasts:
-    name: Refresh NOAA ENSO, CHIRPS v2, Forecasts & Site
+    name: Actualizar NOAA, CHIRPS v2, pronósticos y sitio ciudadano
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -22,10 +22,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: "3.12"
@@ -33,19 +33,10 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Fetch latest NOAA CPC ENSO & CHIRPS v2 data
-        run: uv run alerta-nino fetch-all --force
+      - name: Run live climate update, retrain & rebuild Pages
+        run: uv run alerta-nino update-live --epochs 40
 
-      - name: Retrain & refresh operational forecasts
-        run: uv run alerta-nino train --device cpu --epochs 40
-
-      - name: Recompute cantonal risk, sample PDF & GitHub Pages bundle
-        run: |
-          uv run alerta-nino risk
-          uv run alerta-nino sample-pdf
-          uv run alerta-nino build-pages
-
-      - name: Smoke tests on refreshed artifacts
+      - name: Smoke tests on refreshed citizen bundle
         run: uv run pytest tests/test_pages.py tests/test_risk_and_pdf.py
 
       - name: Commit updated data, forecasts & docs if changed
@@ -54,14 +45,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/processed data/manifests models reports docs
           if git diff --staged --quiet; then
-            echo "No changes to commit."
+            echo "Sin cambios nuevos en los datos."
           else
-            git commit -m "chore(data): weekly ENSO, forecast & Pages update ($(date -u +%Y-%m-%d))"
+            git commit -m "chore(data): actualización automática programada ($(date -u +%Y-%m-%d))"
             git push
           fi
 
   publish-pages:
-    name: Deploy refreshed site to GitHub Pages
+    name: Publicar sitio actualizado en GitHub Pages
     needs: update-data-and-forecasts
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -74,19 +65,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout latest main commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

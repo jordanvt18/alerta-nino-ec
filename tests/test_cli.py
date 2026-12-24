@@ -120,3 +120,85 @@ def test_generate_sample_pdf_temp_paths(tmp_path: Path, monkeypatch: Any) -> Non
     out_pdf = paths.reports / "sample_canton_report_guayaquil.pdf"
     assert out_pdf.exists()
     assert out_pdf.read_bytes().startswith(b"%PDF-")
+
+
+def test_cli_update_live_command(tmp_path: Path, monkeypatch: Any) -> None:
+    paths = ProjectPaths(
+        root=tmp_path,
+        data_raw=tmp_path / "data" / "raw",
+        data_processed=tmp_path / "data" / "processed",
+        data_manifests=tmp_path / "data" / "manifests",
+        models=tmp_path / "models",
+        reports=tmp_path / "reports",
+    )
+    paths.ensure_dirs()
+    monkeypatch.setattr(cli, "DEFAULT_PATHS", paths)
+
+    calls: list[tuple[str, bool | None]] = []
+    monkeypatch.setattr(
+        cli,
+        "fetch_and_process_enso",
+        lambda _p, force_download=False: calls.append(("enso", force_download)),
+    )
+    monkeypatch.setattr(
+        cli,
+        "fetch_and_process_boundaries",
+        lambda _p, force_download=False: calls.append(("boundaries", force_download)),
+    )
+    monkeypatch.setattr(
+        cli,
+        "fetch_and_process_precipitation",
+        lambda _p, force_download=False: calls.append(("precip", force_download)),
+    )
+    monkeypatch.setattr(
+        cli,
+        "fetch_and_process_exposure",
+        lambda _p, force_download=False: calls.append(("exposure", force_download)),
+    )
+    monkeypatch.setattr(
+        cli,
+        "train_and_evaluate_all",
+        lambda *_a, **_k: calls.append(("train", None)),
+    )
+    monkeypatch.setattr(
+        cli,
+        "compute_and_save_cantonal_risk",
+        lambda *_a, **_k: calls.append(("risk", None)),
+    )
+    monkeypatch.setattr(
+        cli,
+        "_generate_sample_pdf",
+        lambda *_a, **_k: calls.append(("pdf", None)),
+    )
+    monkeypatch.setattr(
+        cli,
+        "build_github_pages",
+        lambda *_a, **_k: calls.append(("pages", None)),
+    )
+
+    # First run with no cached static files downloads boundaries and exposure
+    assert cli.main(["update-live", "--epochs", "2"]) == 0
+    assert calls == [
+        ("enso", True),
+        ("boundaries", False),
+        ("precip", True),
+        ("exposure", False),
+        ("train", None),
+        ("risk", None),
+        ("pdf", None),
+        ("pages", None),
+    ]
+
+    # Second run with cached static files skips boundaries and exposure
+    paths.cantons_geojson.write_text("{}", encoding="utf-8")
+    paths.canton_exposure_parquet.write_bytes(b"cached")
+    calls.clear()
+    assert cli.main(["update-live", "--epochs", "2"]) == 0
+    assert calls == [
+        ("enso", True),
+        ("precip", True),
+        ("train", None),
+        ("risk", None),
+        ("pdf", None),
+        ("pages", None),
+    ]

@@ -20,10 +20,19 @@ def test_build_github_pages_outputs_valid_bundle(tmp_path: Path) -> None:
     assert "leaflet" in html.lower()
     assert "plotly" in html.lower()
     assert "jspdf" in html.lower()
+    assert "WhatsApp" in html
+    assert "GPS" in html
+    assert "ECU 911" in html
+    assert "¿Cómo afecta El Niño a tu cantón?" in html
 
     data = json.loads((out_dir / "data" / "site_data.json").read_text(encoding="utf-8"))
     assert len(data["provinces"]) == 24
     assert len(data["cantons"]) == 224
+    assert data["meta"]["national_summary"]["total_cantons"] == 224
+    assert "Lunes y Jueves" in data["meta"]["schedule_label"]
+    assert set(data["action_profiles"].keys()) >= {"hogar", "agricultura", "gad", "escuela"}
+    assert len(data["emergency_contacts"]) >= 5
+    assert all("fc_labels" in p and len(p["fc_labels"]) == 6 for p in data["provinces"].values())
     assert set(data["risk_events"].keys()) == {"1997-98", "2015-16", "2023-24"}
     assert "Ensemble (GB + TFT)" in data["risk_operational"]
     assert data["benchmark"]["all_equivalent"] is True

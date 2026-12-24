@@ -54,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
         "command",
         choices=[
             "fetch-all",
+            "update-live",
             "benchmark",
             "train",
             "risk",
@@ -78,6 +79,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = build_parser().parse_args(argv)
     DEFAULT_PATHS.ensure_dirs()
+
+    if args.command == "update-live":
+        # Scheduled refresh: force dynamic climate feeds; reuse static boundaries/DEM when cached
+        fetch_and_process_enso(DEFAULT_PATHS, force_download=True)
+        if not DEFAULT_PATHS.cantons_geojson.exists():
+            fetch_and_process_boundaries(DEFAULT_PATHS, force_download=False)
+        fetch_and_process_precipitation(DEFAULT_PATHS, force_download=True)
+        if not DEFAULT_PATHS.canton_exposure_parquet.exists():
+            fetch_and_process_exposure(DEFAULT_PATHS, force_download=False)
+        train_and_evaluate_all(DEFAULT_PATHS, max_epochs=args.epochs, device=args.device)
+        compute_and_save_cantonal_risk(DEFAULT_PATHS)
+        _generate_sample_pdf("EC0901")
+        build_github_pages(DEFAULT_PATHS)
+        return 0
 
     if args.command in ("fetch-all", "run-all"):
         fetch_and_process_enso(DEFAULT_PATHS, force_download=args.force)

@@ -25,6 +25,7 @@ from reportlab.platypus import (
 )
 
 from alerta_nino_ec.config import RISK_COLORS
+from alerta_nino_ec.pages.build_site import ACTION_PROFILES, EMERGENCY_CONTACTS
 
 RECOMMENDATIONS_BY_TIER: dict[str, list[str]] = {
     "Verde": [
@@ -334,95 +335,171 @@ def generate_canton_pdf_report(
 
     elements.append(PageBreak())
 
-    # Page 2: Risk Decomposition + Recommendations + Limitations
-    elements.append(Paragraph("Descomposición del Índice Compuesto de Riesgo Cantonal", h2_style))
+    # Page 2: Plain-Spanish explanation + Risk Decomposition + Actions + Emergency Channels
+    elev_m = float(canton_row["elevation_mean_m"])
+    terrain_key = "baja" if elev_m < 300.0 else "andina"
+    terrain_note = (
+        "por ser zona baja (< 300 m s.n.m.), el principal riesgo es la inundación de calles, "
+        "viviendas, cultivos y el desbordamiento de ríos o esteros"
+        if terrain_key == "baja"
+        else "por ser zona alta o de ladera (≥ 300 m s.n.m.), el principal riesgo son crecidas "
+        "de quebradas, deslizamientos de tierra y cortes en vías de montaña"
+    )
+    rain_phrase = (
+        f"aproximadamente <b>{anom_mm:+.0f} mm ({anom_pct:+.0f}%)</b> respecto a lo normal"
+        if abs(anom_mm) >= 1.0
+        else "valores cercanos a lo normal del mes"
+    )
+    tier_plain_lead = {
+        "Verde": "Situación tranquila con prevención básica.",
+        "Amarillo": "Conviene prepararse con calma y revisar drenajes y rutas.",
+        "Naranja": "Riesgo alto: toma medidas preventivas antes de lluvias intensas.",
+        "Rojo": "Riesgo muy alto: prioriza la seguridad de tu familia y sigue al COE Cantonal.",
+    }.get(tier, "Mantente atento a los avisos meteorológicos oficiales.")
+
+    elements.append(Paragraph(f"¿Qué significa el nivel {tier.upper()} para tu cantón?", h2_style))
+    elements.append(
+        Paragraph(
+            f"<b>{tier_plain_lead}</b> En <b>{canton_name}</b> ({provincia}), el modelo estima "
+            f"{rain_phrase} en el período <b>{canton_row['target_label']}</b> "
+            f"(elevación media: {elev_m:,.0f} m). En tu territorio, {terrain_note}.",
+            body_style,
+        )
+    )
+    elements.append(Spacer(1, 6))
+
+    elements.append(Paragraph(f"Acciones Recomendadas — Nivel {tier.upper()}", h2_style))
+    action_rows: list[list[object]] = [["Perfil", "Qué hacer ahora (lenguaje práctico)"]]
+    profile_labels = [
+        ("hogar", "Hogar y familia"),
+        ("agricultura", "Campo y producción"),
+        ("gad", "GAD / Comunidad"),
+    ]
+    for profile_key, label in profile_labels:
+        items = ACTION_PROFILES[profile_key]["by_tier"].get(tier, {}).get(terrain_key, [])
+        bullet_html = "<br/>".join(f"• {item}" for item in items[:4])
+        action_rows.append(
+            [Paragraph(f"<b>{label}</b>", body_style), Paragraph(bullet_html, body_style)]
+        )
+
+    action_tbl = Table(action_rows, colWidths=[1.45 * inch, 5.85 * inch])
+    action_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(badge_hex)),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8.5),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+                ("PADDING", (0, 0), (-1, -1), 4.5),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    elements.append(action_tbl)
+    elements.append(Spacer(1, 6))
+
+    elements.append(Paragraph("Canales Oficiales de Emergencia — Ecuador", h2_style))
+    contact_rows: list[list[object]] = [["Institución", "Servicio", "Acceso"]]
+    for item in EMERGENCY_CONTACTS:
+        contact_rows.append(
+            [
+                Paragraph(f"<b>{item['name']}</b>", footer_style),
+                Paragraph(item["role"], footer_style),
+                Paragraph(
+                    f"{item['contact']}<br/>{item['url'].replace('https://', '')}", footer_style
+                ),
+            ]
+        )
+    contact_tbl = Table(contact_rows, colWidths=[2.0 * inch, 3.3 * inch, 2.0 * inch])
+    contact_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8.0),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f1f5f9")]),
+                ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+                ("PADDING", (0, 0), (-1, -1), 3.5),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]
+        )
+    )
+    elements.append(contact_tbl)
+    elements.append(Spacer(1, 6))
+
+    elements.append(Paragraph("Descomposición Técnica del Índice de Riesgo", h2_style))
     comp_data = [
-        ["Componente", "Puntaje (0–100)", "Peso / Fórmula", "Interpretación"],
+        ["Componente", "Puntaje", "Fórmula", "Interpretación"],
         [
             "Peligro de lluvia (H)",
             f"{float(canton_row['hazard_score']):.1f}",
-            "Anomalía + mm/std",
-            "Exceso de precipitación mensual pronosticada respecto a climatología.",
+            "Anom. + mm/std",
+            "Exceso de lluvia mensual pronosticada frente a lo normal.",
         ],
         [
-            "Exposición zonas bajas (L)",
+            "Zonas bajas (L)",
             f"{float(canton_row['lowland_score']):.1f}",
             "55% de E",
-            "Susceptibilidad topográfica derivada de elevación media/mínima (DEM).",
+            "Susceptibilidad topográfica según elevación (DEM).",
         ],
         [
-            "Exposición densidad (D)",
+            "Densidad poblacional (D)",
             f"{float(canton_row['density_score']):.1f}",
             "45% de E",
-            "Densidad poblacional log-escalada (INEC Censo 2022).",
+            "Densidad log-escalada (INEC Censo 2022).",
         ],
         [
-            "Exposición combinada (E)",
+            "Exposición (E)",
             f"{float(canton_row['exposure_score']):.1f}",
             "0.55L + 0.45D",
             "Vulnerabilidad física y humana potencial del cantón.",
         ],
         [
-            "Índice de Riesgo Final (R)",
+            "Índice Final (R)",
             f"{float(canton_row['risk_index']):.1f}",
             "0.55H + 0.45√(H·E)",
             f"Clasificación semáforo: {tier.upper()}.",
         ],
     ]
-    comp_tbl = Table(comp_data, colWidths=[1.8 * inch, 1.0 * inch, 1.3 * inch, 3.2 * inch])
+    comp_tbl = Table(comp_data, colWidths=[1.75 * inch, 0.85 * inch, 1.3 * inch, 3.4 * inch])
     comp_tbl.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 8.2),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.8),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f8fafc")]),
                 ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#e2e8f0")),
                 ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
-                ("PADDING", (0, 0), (-1, -1), 5),
+                ("PADDING", (0, 0), (-1, -1), 3.5),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ]
         )
     )
     elements.append(comp_tbl)
-    elements.append(Spacer(1, 12))
-
-    elements.append(Paragraph(f"Acciones Recomendadas — Nivel {tier.upper()}", h2_style))
-    for rec in RECOMMENDATIONS_BY_TIER.get(tier, RECOMMENDATIONS_BY_TIER["Amarillo"]):
-        elements.append(Paragraph(f"• {rec}", body_style))
-        elements.append(Spacer(1, 3))
-
-    elements.append(Spacer(1, 12))
-    elements.append(Paragraph("Metodología, Fuentes y Limitaciones", h2_style))
-    elements.append(
-        Paragraph(
-            "<b>Fuentes de datos:</b> Índices ENSO (ONI, RONI, Niño 1+2, Niño 3.4) de NOAA CPC "
-            "(ERSSTv6/v5); precipitación histórica mensual con estaciones INAMHI/WMO (GHCN-Daily) "
-            "y respaldo satelital CHIRPS v2 (WFP/HDX, 1981–presente); límites administrativos "
-            "HDX OCHA COD-AB (IGM/INEC); población INEC Censo 2022 y elevación Copernicus/SRTM DEM "
-            "vía Open-Meteo.",
-            body_style,
-        )
-    )
     elements.append(Spacer(1, 6))
+
     elements.append(
         Paragraph(
-            "<b>Limitaciones importantes:</b> Este boletín es una herramienta técnica de apoyo a "
-            "la decisión y <b>NO reemplaza</b> las alertas oficiales de la Secretaría Nacional de "
-            "Gestión de Riesgos (SNGR), INAMHI ni del Comité Nacional ERFEN. Los pronósticos de "
-            "lluvia mensual presentan mayor habilidad en la región Costa durante eventos El Niño "
-            "fuertes y menor señal en la Sierra y Amazonía (efectos orográficos y convectivos "
-            "locales). La desagregación cantonal emplea una razón histórica de sensibilidad y no "
-            "incluye modelado hidrodinámico de cuencas ni obras de defensa contra inundaciones.",
+            "<b>Fuentes y limitaciones:</b> Índices ENSO NOAA CPC (ERSSTv6/v5); estaciones "
+            "INAMHI/WMO (GHCN-Daily) y respaldo CHIRPS v2 (WFP/HDX, 1981–presente); límites HDX "
+            "OCHA COD-AB (IGM/INEC); INEC Censo 2022 y DEM Copernicus/SRTM (Open-Meteo). "
+            "Esta herramienta abierta de apoyo ciudadano <b>NO reemplaza</b> las alertas oficiales "
+            "de <b>SNGR, INAMHI, ERFEN ni ECU 911</b>. Mayor habilidad en la Costa durante eventos "
+            "El Niño fuertes; no sustituye modelado hidrodinámico local.",
             footer_style,
         )
     )
-    elements.append(Spacer(1, 8))
+    elements.append(Spacer(1, 4))
     elements.append(
         Paragraph(
-            "Alerta Niño EC · Licencia MIT · https://github.com/jordanvt18/alerta-nino-ec",
+            "Alerta Niño EC · Actualización automática Lun/Jue 07:00 ECT · Licencia MIT · "
+            "https://jordanvt18.github.io/alerta-nino-ec/",
             footer_style,
         )
     )

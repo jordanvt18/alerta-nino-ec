@@ -27,10 +27,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
@@ -54,9 +54,17 @@ jobs:
             --cov-report=term-missing \
             --cov-fail-under=70
 
-      - name: Verify GitHub Pages site rebuild
+      - name: Verify GitHub Pages citizen site rebuild
         run: |
           uv run alerta-nino build-pages
           test -s docs/index.html
           test -f docs/.nojekyll
-          python -c "import json; d = json.load(open('docs/data/site_data.json', encoding='utf-8')); assert len(d['provinces']) == 24 and len(d['cantons']) >= 220"
+          python -c "
+          import json
+          d = json.load(open('docs/data/site_data.json', encoding='utf-8'))
+          assert len(d['provinces']) == 24
+          assert len(d['cantons']) >= 220
+          assert 'national_summary' in d['meta']
+          assert set(d['action_profiles'].keys()) >= {'hogar', 'agricultura', 'gad', 'escuela'}
+          assert len(d['emergency_contacts']) >= 4
+          "
