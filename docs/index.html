@@ -318,7 +318,7 @@
 
   <div class="disclaimer">
     <div class="container">
-      <strong>Importante:</strong> Este índice cantonal orienta la prevención con datos abiertos; <strong>no simula inundaciones, deslizamientos ni caudales</strong> y no reemplaza las alertas oficiales de <strong>ECU 911</strong>, <strong>SNGR</strong>, <strong>INAMHI</strong> y <strong>ERFEN</strong>.
+      <strong>Importante:</strong> Índice preventivo orientativo; no es una alerta oficial ni una orden de evacuación. No simula inundaciones, deslizamientos ni caudales y no reemplaza los avisos oficiales de <strong>ECU 911</strong>, <strong>SNGR</strong>, <a href="https://servicios.inamhi.gob.ec/alertas/" target="_blank" rel="noopener"><strong>INAMHI</strong></a> y <strong>ERFEN</strong>.
     </div>
   </div>
 
@@ -376,13 +376,14 @@
                 <span class="light" id="l-Verde" title="Verde: Bajo"></span>
                 <span class="light" id="l-Amarillo" title="Amarillo: Moderado"></span>
                 <span class="light" id="l-Naranja" title="Naranja: Alto"></span>
-                <span class="light" id="l-Rojo" title="Rojo: Crítico"></span>
+                <span class="light" id="l-Rojo" title="Rojo: Prioridad alta de preparación"></span>
               </div>
               <div style="flex:1;min-width:200px;">
                 <p class="sem-title" id="sem-title"></p>
                 <p class="sem-reason" id="sem-reason"></p>
               </div>
             </div>
+            <p id="canton-disclaimer" style="font-size:0.75rem;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:0.35rem 0.55rem;margin:0.45rem 0 0;"></p>
 
             <div class="mini-kpis" id="canton-kpis"></div>
 
@@ -393,7 +394,7 @@
             </p>
 
             <div class="action-btns">
-              <button class="btn btn-wa" id="btn-wa" type="button">💬 Compartir alerta por WhatsApp</button>
+              <button class="btn btn-wa" id="btn-wa" type="button">💬 Compartir resumen preventivo por WhatsApp</button>
               <button class="btn" id="btn-copy" type="button">📋 Copiar resumen</button>
               <button class="btn btn-pdf" id="btn-pdf" type="button">📄 Descargar Guía PDF</button>
             </div>
@@ -486,7 +487,7 @@
             </div>
             <div class="info-card">
               <h4>3. ¿Cómo leer el semáforo?</h4>
-              <p><strong>Verde</strong> = rutina; <strong>Amarillo</strong> = alistar mochila y drenajes; <strong>Naranja</strong> = proteger bienes y vigilar ríos/laderas; <strong>Rojo</strong> = seguir evacuaciones preventivas.</p>
+              <p><strong>Verde</strong> = rutina; <strong>Amarillo</strong> = alistar mochila y drenajes; <strong>Naranja</strong> = proteger bienes y revisar rutas; <strong>Rojo</strong> = prioridad alta de preparación y consulta de <a href="https://servicios.inamhi.gob.ec/alertas/" target="_blank" rel="noopener">avisos oficiales</a>.</p>
             </div>
             <div class="info-card">
               <h4>4. ¿Cómo se actualiza?</h4>
@@ -649,13 +650,15 @@
   </footer>
 
 <script>
+const PREVENTIVE_DISCLAIMER = "Índice preventivo orientativo; no es una alerta oficial ni una orden de evacuación";
+const INAMHI_ALERTS_URL = "https://servicios.inamhi.gob.ec/alertas/";
 const TIER_COLORS = { Verde: "#16a34a", Amarillo: "#eab308", Naranja: "#f97316", Rojo: "#ef4444" };
 const TIER_BG = { Verde: "#dcfce7", Amarillo: "#fef3c7", Naranja: "#ffedd5", Rojo: "#fee2e2" };
 const TIER_MEANING = {
   Verde: "Riesgo bajo — Mantén vigilancia normal",
   Amarillo: "Precaución — Prepara drenajes y mochila",
-  Naranja: "Atención alta — Protege bienes y rutas",
-  Rojo: "Alerta crítica — Sigue evacuación preventiva"
+  Naranja: "Atención alta — Protege bienes y revisa rutas",
+  Rojo: "Prioridad alta de preparación: consulta avisos oficiales"
 };
 const PERIOD_LABELS = {
   peak_1_3m: "Pico próximos 3 meses", peak_1_6m: "Pico próximos 6 meses",
@@ -712,7 +715,8 @@ function syncUrlState() {
 }
 
 function getStorageKey(pcode, profile, tier) {
-  return `alerta_nino_ec_chk_${pcode}_${profile}_${tier}`;
+  const suffix = profile === "hogar" && (tier === "Naranja" || tier === "Rojo") ? "_v2" : "";
+  return `alerta_nino_ec_chk_${pcode}_${profile}_${tier}${suffix}`;
 }
 
 function loadChecked(key) {
@@ -763,7 +767,7 @@ function renderNationalBanner() {
     <div class="count-box cb-naranja"><div class="cb-n">${counts.Naranja || 0}</div><div class="cb-l">Cantones Naranja</div></div>
     <div class="count-box cb-amarillo"><div class="cb-n">${counts.Amarillo || 0}</div><div class="cb-l">Cantones Amarillo</div></div>
     <div class="count-box cb-verde"><div class="cb-n">${counts.Verde || 0}</div><div class="cb-l">Cantones Verde</div></div>
-    <div class="count-box cb-pop"><div class="cb-n">${((ns.high_alert_population || 0) / 1e6).toFixed(2)} M</div><div class="cb-l">Habitantes en alerta alta</div></div>
+    <div class="count-box cb-pop"><div class="cb-n">${((ns.high_alert_population || 0) / 1e6).toFixed(2)} M</div><div class="cb-l">Habitantes en nivel alto</div></div>
   `;
 }
 
@@ -950,11 +954,11 @@ function initMap() {
   legend.onAdd = () => {
     const div = L.DomUtil.create("div", "legend");
     div.innerHTML =
-      `<strong>Semáforo ciudadano</strong><br>` +
+      `<strong>Índice preventivo orientativo</strong><br>` +
       `<span class="sw" style="background:#16a34a"></span>Verde · Bajo<br>` +
       `<span class="sw" style="background:#eab308"></span>Amarillo · Precaución<br>` +
       `<span class="sw" style="background:#f97316"></span>Naranja · Atención alta<br>` +
-      `<span class="sw" style="background:#ef4444"></span>Rojo · Crítico`;
+      `<span class="sw" style="background:#ef4444"></span>Rojo · Prioridad alta de preparación`;
     return div;
   };
   legend.addTo(MAP);
@@ -971,10 +975,19 @@ function getSelectedRecord() {
   };
 }
 
-function buildPlainReason(sel) {
+function buildPlainReason(sel, mode = "operational") {
   const terrain = sel.elevation_mean_m < 300
     ? `es una zona baja (${fmtNum(sel.elevation_mean_m, 0)} m), más propensa a inundaciones y anegamientos`
     : `es zona media/andina (${fmtNum(sel.elevation_mean_m, 0)} m), donde el principal cuidado son crecidas de quebradas y deslizamientos`;
+  if (mode === "event") {
+    if (sel.anom_mm > 15) {
+      return `En este escenario histórico se estimaron ~${fmtNum(sel.anom_mm, 0)} mm extra de lluvia (+${fmtNum(Math.max(0, sel.anom_pct), 0)}% sobre lo normal) y ${terrain}.`;
+    }
+    if (sel.anom_mm >= -10) {
+      return `En este escenario histórico las lluvias estuvieron cerca del promedio habitual y ${terrain}.`;
+    }
+    return `En este escenario histórico las lluvias estuvieron por debajo del promedio habitual, pero ${terrain}.`;
+  }
   if (sel.anom_mm > 15) {
     return `Se esperan ~${fmtNum(sel.anom_mm, 0)} mm extra de lluvia (+${fmtNum(Math.max(0, sel.anom_pct), 0)}% sobre lo normal) y ${terrain}.`;
   }
@@ -986,6 +999,7 @@ function buildPlainReason(sel) {
 
 function refreshAll(zoomToSelected = false) {
   const riskMap = getActiveRiskMap();
+  const mode = document.getElementById("ctrl-mode").value;
   const region = document.getElementById("ctrl-region").value;
   const prov = document.getElementById("ctrl-prov").value;
   const model = document.getElementById("ctrl-model").value;
@@ -1003,7 +1017,10 @@ function refreshAll(zoomToSelected = false) {
   if (!rows.some(r => r.pcode === SELECTED_PCODE) && rows.length) SELECTED_PCODE = rows[0].pcode;
   syncUrlState();
 
-  document.getElementById("map-title").textContent = `🗺️ Mapa Cantonal — ${PERIOD_LABELS[period] || period} (${model})`;
+  const mapScenarioLbl = mode === "event"
+    ? `Escenario histórico El Niño ${period}`
+    : (PERIOD_LABELS[period] || period);
+  document.getElementById("map-title").textContent = `🗺️ Mapa Cantonal — ${mapScenarioLbl} (${model})`;
 
   const allowedSet = new Set(rows.map(r => r.pcode));
   if (GEO_LAYER) MAP.removeLayer(GEO_LAYER);
@@ -1026,7 +1043,7 @@ function refreshAll(zoomToSelected = false) {
       const c = SITE.cantons[pcode], r = riskMap[pcode];
       if (pcode === SELECTED_PCODE) targetLayer = layer;
       const tip = c && r
-        ? `<strong>${c.canton}</strong> (${c.provincia})<br>Semáforo: <b>${r[1]}</b> (${fmtNum(r[0], 1)}/100)<br>Lluvia extra: ${fmtSign(r[3], 0)} mm<br>Habitantes: ${c.population_2022.toLocaleString("es-EC")}`
+        ? `<strong>${c.canton}</strong> (${c.provincia})<br>Nivel preventivo: <b>${r[1]}</b> (${fmtNum(r[0], 1)}/100)<br>Lluvia extra: ${fmtSign(r[3], 0)} mm<br>Habitantes: ${c.population_2022.toLocaleString("es-EC")}`
         : feat.properties.canton;
       layer.bindTooltip(tip, { sticky: true });
       layer.on("click", () => { SELECTED_PCODE = pcode; refreshAll(false); });
@@ -1055,6 +1072,9 @@ function refreshAll(zoomToSelected = false) {
 function renderSelectedCanton() {
   const sel = getSelectedRecord();
   if (!sel) return;
+  const mode = document.getElementById("ctrl-mode").value;
+  const disclaimer = (SITE.meta && SITE.meta.disclaimer) || PREVENTIVE_DISCLAIMER;
+  const inamhiUrl = (SITE.meta && SITE.meta.inamhi_alerts_url) || INAMHI_ALERTS_URL;
 
   document.getElementById("canton-title").textContent = `${sel.canton} · ${sel.provincia} (${sel.region})`;
   const semBox = document.getElementById("semaforo-box");
@@ -1063,8 +1083,13 @@ function renderSelectedCanton() {
     const el = document.getElementById("l-" + t);
     el.className = "light" + (t === sel.level ? ` on-${t}` : "");
   });
-  document.getElementById("sem-title").textContent = `${sel.level.toUpperCase()} (${fmtNum(sel.risk, 1)}/100) — ${TIER_MEANING[sel.level] || ""}`;
-  document.getElementById("sem-reason").textContent = buildPlainReason(sel);
+  const modePrefix = mode === "event" ? "[ESCENARIO HISTÓRICO] " : "";
+  document.getElementById("sem-title").textContent = `${modePrefix}${sel.level.toUpperCase()} (${fmtNum(sel.risk, 1)}/100) — ${TIER_MEANING[sel.level] || ""}`;
+  document.getElementById("sem-reason").textContent = buildPlainReason(sel, mode);
+  const discEl = document.getElementById("canton-disclaimer");
+  if (discEl) {
+    discEl.innerHTML = `${disclaimer}. Avisos oficiales: <a href="${inamhiUrl}" target="_blank" rel="noopener">INAMHI</a> · SNGR · Emergencias: <strong>ECU 911</strong>.`;
+  }
 
   document.getElementById("canton-kpis").innerHTML = `
     <div class="mini-kpi"><div class="ml">Lluvia estimada</div><div class="mv">${fmtNum(sel.fc_mm, 0)} mm</div></div>
@@ -1158,18 +1183,41 @@ function renderChecklist() {
 function buildShareMessage() {
   const sel = getSelectedRecord();
   if (!sel) return "";
+  const mode = document.getElementById("ctrl-mode").value;
+  const period = document.getElementById("ctrl-period").value;
+  const model = document.getElementById("ctrl-model").value;
+  const prof = SITE.action_profiles[ACTIVE_PROFILE] || SITE.action_profiles.hogar;
+  const disclaimer = (SITE.meta && SITE.meta.disclaimer) || PREVENTIVE_DISCLAIMER;
+  const inamhiUrl = (SITE.meta && SITE.meta.inamhi_alerts_url) || INAMHI_ALERTS_URL;
   const url = `${SITE.meta.pages_url}?canton=${sel.pcode}&perfil=${ACTIVE_PROFILE}`;
   const items = getChecklistItems(sel).slice(0, 3).map(t => `• ${t}`).join("\n");
-  return `🌧️ *Alerta Niño EC — ${sel.canton} (${sel.provincia})*\n` +
-    `Semáforo: *${sel.level.toUpperCase()}* (${fmtNum(sel.risk, 1)}/100)\n` +
-    `${buildPlainReason(sel)}\n\n` +
-    `Qué hacer ahora:\n${items}\n\n` +
-    `Emergencias: ECU 911\nVer mapa y plan completo: ${url}`;
+
+  const header = mode === "event"
+    ? `*Alerta Niño EC — ESCENARIO HISTÓRICO (El Niño ${period}; no es una situación actual)*`
+    : `*Alerta Niño EC — Resumen preventivo (Pronóstico operativo)*`;
+  const horizonLine = mode === "event"
+    ? `Escenario histórico: El Niño ${period} (${model}) — referencia pasada, no corresponde a una alerta actual`
+    : `Horizonte: ${PERIOD_LABELS[period] || sel.target_label || period} (${model})`;
+  const adviceHeading = mode === "event"
+    ? `Medidas preventivas de referencia (${prof.label}):`
+    : `Medidas preventivas sugeridas (${prof.label}):`;
+
+  return `${header}\n` +
+    `Aviso: ${disclaimer}.\n` +
+    `Avisos oficiales INAMHI: ${inamhiUrl}\n\n` +
+    `Cantón: ${sel.canton} (${sel.provincia})\n` +
+    `Nivel del índice: *${sel.level.toUpperCase()}* (${fmtNum(sel.risk, 1)}/100) — ${TIER_MEANING[sel.level] || ""}\n` +
+    `${horizonLine}\n` +
+    `${buildPlainReason(sel, mode)}\n\n` +
+    `${adviceHeading}\n${items}\n\n` +
+    `Emergencias: ECU 911\nVer mapa y guía completa: ${url}`;
 }
 
 function shareWhatsApp() {
   const text = buildShareMessage();
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(waUrl, "_blank", "noopener");
+  return waUrl;
 }
 
 function copySummary() {
@@ -1182,92 +1230,172 @@ function copySummary() {
       setTimeout(() => { btn.textContent = prev; }, 1800);
     });
   }
+  return text;
 }
 
 function downloadCantonPdf() {
   const { jsPDF } = window.jspdf;
   const sel = getSelectedRecord();
   if (!sel) return;
+  const mode = document.getElementById("ctrl-mode").value;
+  const period = document.getElementById("ctrl-period").value;
+  const model = document.getElementById("ctrl-model").value;
   const prof = SITE.action_profiles[ACTIVE_PROFILE] || SITE.action_profiles.hogar;
+  const disclaimer = (SITE.meta && SITE.meta.disclaimer) || PREVENTIVE_DISCLAIMER;
+  const inamhiUrl = (SITE.meta && SITE.meta.inamhi_alerts_url) || INAMHI_ALERTS_URL;
   const items = getChecklistItems(sel);
   const doc = new jsPDF({ unit: "pt", format: "letter" });
+  const maxPageY = 756;
 
+  // Header banner
   doc.setFillColor(15, 39, 67);
-  doc.rect(0, 0, 612, 76, "F");
+  doc.rect(0, 0, 612, 72, "F");
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(17);
-  doc.text("ALERTA NIÑO EC · Guía Ciudadana Cantonal", 36, 36);
-  doc.setFontSize(11);
-  doc.text(`${sel.canton} (${sel.provincia}, ${sel.region}) · Perfil: ${prof.label}`, 36, 56);
+  doc.setFontSize(16);
+  const titleTxt = mode === "event"
+    ? "ALERTA NIÑO EC · Escenario Histórico"
+    : "ALERTA NIÑO EC · Guía Preventiva Cantonal";
+  doc.text(titleTxt, 36, 32);
+  doc.setFontSize(10);
+  doc.text(`${sel.canton} (${sel.provincia}, ${sel.region}) · Perfil: ${prof.label}`, 36, 52);
 
   doc.setFillColor(TIER_COLORS[sel.level] || "#64748b");
-  doc.roundedRect(450, 18, 128, 40, 6, 6, "F");
-  doc.setFontSize(10);
-  doc.text(`SEMÁFORO ${sel.level.toUpperCase()}`, 514, 34, { align: "center" });
-  doc.setFontSize(13);
-  doc.text(`${fmtNum(sel.risk, 1)} / 100`, 514, 51, { align: "center" });
+  doc.roundedRect(448, 16, 128, 40, 6, 6, "F");
+  doc.setFontSize(9.5);
+  doc.text(`NIVEL ${sel.level.toUpperCase()}`, 512, 32, { align: "center" });
+  doc.setFontSize(12.5);
+  doc.text(`${fmtNum(sel.risk, 1)} / 100`, 512, 49, { align: "center" });
 
+  // Prominent disclaimer box + official INAMHI URL BEFORE indicators or actions
+  let y = 84;
+  doc.setFontSize(8.5);
+  const discLines = doc.splitTextToSize(
+    `Aviso importante: ${disclaimer}. No simula inundaciones, deslizamientos ni caudales. Avisos oficiales INAMHI: ${inamhiUrl} · Emergencias: ECU 911.`,
+    522
+  );
+  const discLineH = 10.8;
+  const discBoxH = Math.max(36, discLines.length * discLineH + 14);
+  doc.setFillColor(254, 243, 199);
+  doc.setDrawColor(217, 119, 6);
+  doc.roundedRect(36, y, 540, discBoxH, 4, 4, "FD");
+  doc.setTextColor(120, 53, 15);
+  doc.text(discLines, 45, y + 14);
+  y += discBoxH + 16;
+
+  // Meaning summary
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(10.5);
-  doc.text(`¿Qué significa esto para ${sel.canton}?`, 36, 102);
-  doc.setFontSize(9.5);
-  doc.text(buildPlainReason(sel), 36, 118, { maxWidth: 540 });
+  doc.text(`¿Qué significa este nivel para ${sel.canton}?`, 36, y);
+  y += 14;
+  doc.setFontSize(9);
+  const reasonLabel = mode === "event"
+    ? `[ESCENARIO HISTÓRICO: El Niño ${period}, ${model}] ${buildPlainReason(sel, mode)}`
+    : `${TIER_MEANING[sel.level] || ""}. ${buildPlainReason(sel, mode)}`;
+  const reasonLines = doc.splitTextToSize(reasonLabel, 540);
+  doc.text(reasonLines, 36, y);
+  y += reasonLines.length * 11.2 + 10;
 
+  // KPI table
   doc.autoTable({
-    startY: 146,
+    startY: y,
     head: [["Indicador", "Valor", "Indicador", "Valor"]],
     body: [
       ["Lluvia estimada", `${fmtNum(sel.fc_mm, 0)} mm/mes`, "Lluvia normal", `${fmtNum(sel.clim_mm, 0)} mm/mes`],
-      ["Diferencia esperada", `${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)`, "Habitantes (2022)", sel.population_2022.toLocaleString("es-EC")],
+      ["Diferencia estimada", `${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)`, "Habitantes (2022)", sel.population_2022.toLocaleString("es-EC")],
       ["Elevación media", `${fmtNum(sel.elevation_mean_m, 0)} m s.n.m.`, "Índice ONI / Niño 1+2", `${fmtSign(SITE.meta.latest_oni, 2)} / ${fmtSign(SITE.meta.latest_nino12, 2)} °C`]
     ],
-    theme: "grid", headStyles: { fillColor: [15, 39, 67] }, styles: { fontSize: 9, cellPadding: 5.5 }
+    theme: "grid", headStyles: { fillColor: [15, 39, 67] }, styles: { fontSize: 8.6, cellPadding: 4.5 }
   });
+  y = doc.lastAutoTable.finalY + 18;
 
+  // 6-month calendar (operational) or historical reference note (event)
   const prov = SITE.provinces[sel.prov_pcode];
-  if (prov && prov.fc_dates && prov.fc_dates.length) {
-    const startY = doc.lastAutoTable.finalY + 18;
+  if (mode === "operational" && prov && prov.fc_dates && prov.fc_dates.length) {
     doc.setFontSize(10.5);
-    doc.text(`Calendario de lluvias (próximos 6 meses) — ${sel.provincia}`, 36, startY);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Calendario de lluvias (próximos 6 meses) — ${sel.provincia}`, 36, y);
     const ratio = sel.canton_wet_ratio || 1;
     doc.autoTable({
-      startY: startY + 7,
+      startY: y + 6,
       head: [["Mes", "Estimado (mm)", "Normal (mm)", "Diferencia (mm)"]],
       body: prov.fc_dates.map((d, i) => {
         const clim = Math.max(0, (prov.fc_clim[i] || 0) * ratio);
         const anom = (prov.fc_ens[i] || 0) * ratio;
         return [(prov.fc_labels && prov.fc_labels[i]) || d, fmtNum(Math.max(0, clim + anom), 0), fmtNum(clim, 0), fmtSign(anom, 0)];
       }),
-      theme: "striped", headStyles: { fillColor: [12, 74, 110] }, styles: { fontSize: 8.5 }
+      theme: "striped", headStyles: { fillColor: [12, 74, 110] }, styles: { fontSize: 8.2, cellPadding: 3.5 }
     });
+    y = doc.lastAutoTable.finalY + 18;
+  } else if (mode === "event") {
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    const histLines = doc.splitTextToSize(
+      `Nota: Este documento muestra el escenario histórico El Niño ${period} (${model}) únicamente como referencia retrospectiva; no corresponde a una alerta ni a un pronóstico operativo actual.`,
+      540
+    );
+    doc.text(histLines, 36, y);
+    y += histLines.length * 11.2 + 14;
   }
 
-  let y = doc.lastAutoTable.finalY + 22;
-  doc.setFontSize(11);
+  // Preventive checklist with dynamic multi-line height tracking
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(10.5);
   doc.text(`Plan de acción (${prof.label}) — Nivel ${sel.level.toUpperCase()}`, 36, y);
   y += 16;
-  doc.setFontSize(9.2);
+  doc.setFontSize(8.8);
+  const itemLineH = 11.0;
   items.forEach(line => {
-    doc.text(`☐  ${line}`, 40, y, { maxWidth: 530 });
-    y += 18;
+    const wrapped = doc.splitTextToSize(`[ ] ${line}`, 532);
+    const blockH = wrapped.length * itemLineH + 6;
+    if (y + blockH > maxPageY) {
+      y = maxPageY - blockH;
+    }
+    doc.text(wrapped, 40, y);
+    y += blockH;
   });
 
+  // Page 2: Official channels + Technical decomposition + Footer
   doc.addPage();
+  let p2y = 48;
   doc.setFontSize(13);
   doc.setTextColor(15, 39, 67);
-  doc.text("Canales Oficiales de Emergencia — Ecuador", 36, 52);
+  doc.text("Canales Oficiales de Emergencia e Información — Ecuador", 36, p2y);
   doc.autoTable({
-    startY: 66,
+    startY: p2y + 12,
     head: [["Entidad", "Para qué sirve", "Acceso"]],
     body: (SITE.emergency_contacts || []).map(c => [c.name, c.role, `${c.contact} (${c.url})`]),
-    theme: "grid", headStyles: { fillColor: [185, 28, 28] }, styles: { fontSize: 9, cellPadding: 6 }
+    theme: "grid", headStyles: { fillColor: [185, 28, 28] }, styles: { fontSize: 8.6, cellPadding: 5 }
   });
+  p2y = doc.lastAutoTable.finalY + 24;
+
+  doc.setFontSize(11.5);
+  doc.setTextColor(15, 39, 67);
+  doc.text("Descomposición del Índice Preventivo Cantonal (0–100)", 36, p2y);
+  doc.autoTable({
+    startY: p2y + 10,
+    head: [["Componente", "Puntaje", "Referencia"]],
+    body: [
+      ["Exceso de lluvia (H)", fmtNum(sel.hazard, 1), "Anomalía estimada respecto a climatología local"],
+      ["Zonas bajas (L)", fmtNum(sel.lowland_score, 1), `Elevación media DEM: ${fmtNum(sel.elevation_mean_m, 0)} m s.n.m.`],
+      ["Densidad poblacional (D)", fmtNum(sel.density_score, 1), "INEC Censo 2022 (escala logarítmica)"],
+      ["Exposición combinada (E)", fmtNum(sel.exposure_score, 1), "0.55L + 0.45D"],
+      ["Índice final (R)", fmtNum(sel.risk, 1), `0.55H + 0.45√(H·E) — Nivel ${sel.level.toUpperCase()}`]
+    ],
+    theme: "striped", headStyles: { fillColor: [30, 41, 59] }, styles: { fontSize: 8.5, cellPadding: 4.5 }
+  });
+  p2y = doc.lastAutoTable.finalY + 24;
 
   doc.setTextColor(71, 85, 105);
-  doc.setFontSize(9);
-  doc.text("Aviso importante: Este índice cantonal orienta la prevención comunitaria; NO simula inundaciones, deslizamientos ni caudales y NO reemplaza las alertas oficiales de SNGR, INAMHI, ERFEN ni ECU 911.", 36, doc.lastAutoTable.finalY + 28, { maxWidth: 540 });
-  doc.text(`Actualizado automáticamente: ${SITE.meta.schedule_label} · Última corrida: ${SITE.meta.generated_at_utc}`, 36, doc.lastAutoTable.finalY + 56);
-  doc.text(`Sitio en vivo: ${SITE.meta.pages_url}`, 36, doc.lastAutoTable.finalY + 72);
+  doc.setFontSize(8.6);
+  const footNotice = doc.splitTextToSize(
+    `Aviso importante: ${disclaimer}. NO simula inundaciones, deslizamientos ni caudales y NO reemplaza los avisos oficiales de INAMHI (${inamhiUrl}), SNGR, ERFEN ni ECU 911.`,
+    540
+  );
+  doc.text(footNotice, 36, p2y);
+  p2y += footNotice.length * 10.8 + 10;
+  doc.text(`Actualizado automáticamente: ${SITE.meta.schedule_label} · Última corrida: ${SITE.meta.generated_at_utc}`, 36, p2y);
+  p2y += 14;
+  doc.text(`Sitio en vivo: ${SITE.meta.pages_url}?canton=${sel.pcode}&perfil=${ACTIVE_PROFILE}`, 36, p2y);
 
   const safe = normText(sel.canton).replace(/[^a-z0-9]+/g, "_");
   doc.save(`guia_alerta_nino_${safe}.pdf`);

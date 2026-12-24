@@ -68,6 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
     parser.add_argument("--epochs", type=int, default=60, help="Max epochs for TFT-LSTM.")
     parser.add_argument("--repeats", type=int, default=5, help="Benchmark repetitions.")
+    parser.add_argument(
+        "--preserve-timestamp",
+        action="store_true",
+        help="Keep existing meta.generated_at_utc when rebuilding docs/data/site_data.json.",
+    )
     return parser
 
 
@@ -113,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         _generate_sample_pdf("EC0901")
 
     if args.command in ("build-pages", "run-all"):
-        build_github_pages(DEFAULT_PATHS)
+        build_github_pages(DEFAULT_PATHS, preserve_timestamp=args.preserve_timestamp)
 
     return 0
 

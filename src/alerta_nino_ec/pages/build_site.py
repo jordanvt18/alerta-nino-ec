@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 
 REPO_URL = "https://github.com/jordanvt18/alerta-nino-ec"
 PAGES_URL = "https://jordanvt18.github.io/alerta-nino-ec/"
+PREVENTIVE_DISCLAIMER = (
+    "Índice preventivo orientativo; no es una alerta oficial ni una orden de evacuación"
+)
+INAMHI_ALERTS_URL = "https://servicios.inamhi.gob.ec/alertas/"
 SCHEDULE_LABEL = "Lunes y Jueves · 07:00 hora Ecuador (12:00 UTC)"
 TEMPLATE_PATH = Path(__file__).with_name("template.html")
 
@@ -53,8 +57,8 @@ EMERGENCY_CONTACTS: list[dict[str, str]] = [
     {
         "name": "INAMHI",
         "role": "Pronósticos diarios del tiempo, avisos de lluvias intensas y crecidas",
-        "contact": "Boletines meteorológicos",
-        "url": "https://servicios.inamhi.gob.ec/",
+        "contact": "Alertas y boletines oficiales",
+        "url": INAMHI_ALERTS_URL,
     },
     {
         "name": "Comité Nacional ERFEN / INOCAR",
@@ -112,16 +116,16 @@ ACTION_PROFILES: dict[str, dict[str, Any]] = {
             "Naranja": {
                 "baja": [
                     (
-                        "Coloca costales de arena en entradas bajas y desconecta breakers si entra "
-                        "agua."
+                        "No manipules el tablero eléctrico si tú, el tablero o el acceso están "
+                        "mojados. Solicita ayuda a un electricista."
                     ),
                     (
                         "Traslada temporalmente adultos mayores, niños o personas con movilidad "
                         "reducida."
                     ),
-                    "Evita cruzar a pie o en moto calles inundadas o canales con corriente.",
+                    "No cruces a pie ni en vehículo calles, vías o cauces inundados.",
                     (
-                        "Elimina agua estancada en baldes y llantas para prevenir dengue y "
+                        "Elimina agua estancada en baldes y recipientes para prevenir dengue y "
                         "leptospirosis."
                     ),
                     "Mantén el celular cargado y escucha reportes del COE Cantonal y ECU 911.",
@@ -145,17 +149,14 @@ ACTION_PROFILES: dict[str, dict[str, Any]] = {
             "Rojo": {
                 "baja": [
                     (
-                        "Evacúa de forma preventiva si vives junto a ríos, esteros o zonas que ya "
-                        "se inundan."
+                        "Prepara una ruta segura si vives junto a ríos o en zonas inundables y "
+                        "sigue las órdenes oficiales de evacuación."
                     ),
                     (
-                        "Corta energía eléctrica y llave de gas antes de salir de casa si hay "
-                        "riesgo de ingreso de agua."
+                        "No manipules el tablero eléctrico si tú, el tablero o el acceso están "
+                        "mojados. Solicita ayuda a un electricista."
                     ),
-                    (
-                        "No camines ni conduzcas por agua que cubra las rodillas o supere la mitad "
-                        "de la llanta."
-                    ),
+                    "No cruces a pie ni en vehículo calles, vías o cauces inundados.",
                     (
                         "Hierve o desinfecta el agua de consumo y usa botas de caucho para evitar "
                         "infecciones."
@@ -164,11 +165,14 @@ ACTION_PROFILES: dict[str, dict[str, Any]] = {
                 ],
                 "andina": [
                     (
-                        "Evacúa de inmediato si observas grietas crecientes, derrumbes pequeños o "
-                        "desvío de quebradas."
+                        "Prepara una ruta segura si vives junto a ríos o en zonas inundables y "
+                        "sigue las órdenes oficiales de evacuación."
                     ),
                     "Aléjate de laderas empinadas, muros húmedos y puentes sobre ríos crecidos.",
-                    "Desconecta energía eléctrica y gas si abandonas tu vivienda.",
+                    (
+                        "No manipules el tablero eléctrico si tú, el tablero o el acceso están "
+                        "mojados. Solicita ayuda a un electricista."
+                    ),
                     "Sigue únicamente indicaciones del COE Cantonal, SNGR y llama al ECU 911.",
                 ],
             },
@@ -241,15 +245,12 @@ ACTION_PROFILES: dict[str, dict[str, Any]] = {
                         "Cierra válvulas y asegura tanques de combustible o agroquímicos para "
                         "evitar contaminación."
                     ),
-                    (
-                        "No intentes cruzar esteros desbordados ni puentes debilitados con carga "
-                        "pesada."
-                    ),
+                    "No cruces esteros desbordados, puentes debilitados ni vías inundadas.",
                 ],
                 "andina": [
                     (
-                        "Evacúa animales y personal de fincas ubicadas bajo laderas inestables o "
-                        "junto a ríos."
+                        "Resguarda animales y personal lejos de laderas inestables o riberas "
+                        "crecidas siguiendo avisos oficiales."
                     ),
                     (
                         "Documenta afectaciones productivas con fotos/fecha para reportes al MAG y "
@@ -331,8 +332,8 @@ ACTION_PROFILES: dict[str, dict[str, Any]] = {
             "Rojo": {
                 "baja": [
                     (
-                        "Activa COE Cantonal en sesión permanente y coordina evacuación preventiva "
-                        "en zonas bajas."
+                        "Coordina con el COE Cantonal la preparación y las órdenes oficiales de "
+                        "evacuación en zonas bajas."
                     ),
                     (
                         "Habilita albergues dignos con agua segura, salud, energía de respaldo y "
@@ -349,7 +350,10 @@ ACTION_PROFILES: dict[str, dict[str, Any]] = {
                         "Ejecuta cierre preventivo de vías en riesgo inminente de deslizamiento o "
                         "colapso."
                     ),
-                    "Evacúa familias de bordes de quebradas y taludes con señales de movimiento.",
+                    (
+                        "Coordina con SNGR y COE Cantonal la evacuación oficial de familias junto "
+                        "a quebradas o taludes inestables."
+                    ),
                     (
                         "Asegura abastecimiento básico y atención médica en recintos aislados "
                         "junto a SNGR."
@@ -540,7 +544,10 @@ def _build_national_summary(risk_op: pd.DataFrame, latest_enso: pd.Series) -> di
     }
 
 
-def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
+def _build_site_payload(
+    paths: ProjectPaths,
+    generated_at_utc: str | None = None,
+) -> dict[str, Any]:
     """Assemble compact JSON payload powering the interactive GitHub Pages dashboard."""
     enso_df = pd.read_parquet(paths.enso_parquet).dropna(subset=["date"]).sort_values("date")
     prov_df = pd.read_parquet(paths.precip_provincial_parquet).sort_values(["station_id", "date"])
@@ -561,7 +568,7 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
     )
 
     meta: dict[str, Any] = {
-        "generated_at_utc": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        "generated_at_utc": generated_at_utc or datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "latest_enso_date": pd.to_datetime(latest_enso["date"]).strftime("%Y-%m"),
         "latest_enso_label": _format_month_es(latest_enso["date"]),
         "latest_oni": _clean_num(latest_enso.get("oni"), 2),
@@ -574,6 +581,8 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
         else None,
         "repo_url": REPO_URL,
         "pages_url": PAGES_URL,
+        "disclaimer": PREVENTIVE_DISCLAIMER,
+        "inamhi_alerts_url": INAMHI_ALERTS_URL,
         "schedule_label": SCHEDULE_LABEL,
         "actions_url": f"{REPO_URL}/actions/workflows/weekly-update.yml",
         "ci_url": f"{REPO_URL}/actions",
@@ -779,12 +788,14 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
 def build_github_pages(
     paths: ProjectPaths = DEFAULT_PATHS,
     output_dir: Path | None = None,
+    preserve_timestamp: bool = False,
 ) -> Path:
     """Generate static GitHub Pages bundle (HTML, GeoJSON, JSON data, sample PDF).
 
     Args:
         paths: Project filesystem paths container containing processed artifacts.
         output_dir: Optional override directory (defaults to ``paths.root / "docs"``).
+        preserve_timestamp: Keep existing ``meta.generated_at_utc`` when rebuilding UI/copy only.
 
     Returns:
         Path to generated ``index.html``.
@@ -800,8 +811,18 @@ def build_github_pages(
     geojson_dst = data_dir / "ecuador_cantons.geojson"
     n_features = _export_compact_geojson(paths.cantons_geojson, geojson_dst)
 
-    payload = _build_site_payload(paths)
     site_json_path = data_dir / "site_data.json"
+    existing_ts: str | None = None
+    if preserve_timestamp and site_json_path.exists():
+        try:
+            existing_payload = json.loads(site_json_path.read_text(encoding="utf-8"))
+            raw_ts = existing_payload.get("meta", {}).get("generated_at_utc")
+            if isinstance(raw_ts, str) and raw_ts.strip():
+                existing_ts = raw_ts
+        except (OSError, json.JSONDecodeError):
+            existing_ts = None
+
+    payload = _build_site_payload(paths, generated_at_utc=existing_ts)
     site_json_path.write_text(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",

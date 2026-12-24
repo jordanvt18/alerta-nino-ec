@@ -49,3 +49,103 @@ def test_build_github_pages_outputs_valid_bundle(tmp_path: Path) -> None:
     gj = json.loads((out_dir / "data" / "ecuador_cantons.geojson").read_text(encoding="utf-8"))
     assert gj["type"] == "FeatureCollection"
     assert len(gj["features"]) == 224
+
+
+def test_protocols_exclude_dangerous_instructions_and_match_safety_guidance() -> None:
+    from alerta_nino_ec.pages.build_site import (
+        ACTION_PROFILES,
+        EMERGENCY_CONTACTS,
+        INAMHI_ALERTS_URL,
+        PREVENTIVE_DISCLAIMER,
+    )
+
+    assert (
+        PREVENTIVE_DISCLAIMER
+        == "Índice preventivo orientativo; no es una alerta oficial ni una orden de evacuación"
+    )
+    assert INAMHI_ALERTS_URL == "https://servicios.inamhi.gob.ec/alertas/"
+    inamhi_entries = [c for c in EMERGENCY_CONTACTS if "INAMHI" in c["name"]]
+    assert len(inamhi_entries) == 1
+    assert inamhi_entries[0]["url"] == INAMHI_ALERTS_URL
+
+    banned_phrases = [
+        "rodillas",
+        "mitad de la llanta",
+        "desconecta breakers",
+        "corta energía eléctrica",
+        "desconecta energía eléctrica",
+        "evacúa de forma preventiva",
+        "evacúa de inmediato",
+        "no intentes cruzar esteros desbordados ni puentes debilitados con carga pesada",
+    ]
+    for profile_key, profile in ACTION_PROFILES.items():
+        for tier, terrains in profile["by_tier"].items():
+            for terrain, items in terrains.items():
+                joined = " ".join(items).lower()
+                for phrase in banned_phrases:
+                    assert phrase not in joined, (
+                        f"Dangerous phrase {phrase!r} found in {profile_key}/{tier}/{terrain}"
+                    )
+
+    flood_msg = "No cruces a pie ni en vehículo calles, vías o cauces inundados."
+    electric_msg = (
+        "No manipules el tablero eléctrico si tú, el tablero o el acceso están mojados. "
+        "Solicita ayuda a un electricista."
+    )
+    evac_msg = (
+        "Prepara una ruta segura si vives junto a ríos o en zonas inundables y "
+        "sigue las órdenes oficiales de evacuación."
+    )
+
+    hogar_naranja_baja = ACTION_PROFILES["hogar"]["by_tier"]["Naranja"]["baja"]
+    hogar_rojo_baja = ACTION_PROFILES["hogar"]["by_tier"]["Rojo"]["baja"]
+    hogar_rojo_andina = ACTION_PROFILES["hogar"]["by_tier"]["Rojo"]["andina"]
+
+    assert len(hogar_naranja_baja) == 5
+    assert len(hogar_rojo_baja) == 5
+    assert len(hogar_rojo_andina) == 4
+
+    assert electric_msg in hogar_naranja_baja
+    assert flood_msg in hogar_naranja_baja
+    assert evac_msg in hogar_rojo_baja
+    assert electric_msg in hogar_rojo_baja
+    assert flood_msg in hogar_rojo_baja
+    assert evac_msg in hogar_rojo_andina
+    assert electric_msg in hogar_rojo_andina
+
+
+def test_template_safety_copy_and_links(tmp_path: Path) -> None:
+    out_dir = tmp_path / "docs_out"
+    index_path = build_github_pages(DEFAULT_PATHS, output_dir=out_dir)
+    html = index_path.read_text(encoding="utf-8")
+
+    assert "Prioridad alta de preparación: consulta avisos oficiales" in html
+    assert "Compartir resumen preventivo por WhatsApp" in html
+    assert "Compartir alerta por WhatsApp" not in html
+    assert "Habitantes en nivel alto" in html
+    assert "Habitantes en alerta alta" not in html
+    assert (
+        "Índice preventivo orientativo; no es una alerta oficial ni una orden de evacuación" in html
+    )
+    assert "https://servicios.inamhi.gob.ec/alertas/" in html
+    assert 'https://servicios.inamhi.gob.ec/"' not in html
+    assert "'https://servicios.inamhi.gob.ec/'" not in html
+    assert "Alerta crítica — Sigue evacuación preventiva" not in html
+    assert "seguir evacuaciones preventivas" not in html
+
+
+def test_build_github_pages_preserves_timestamp(tmp_path: Path) -> None:
+    from alerta_nino_ec.pages.build_site import PREVENTIVE_DISCLAIMER
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    fixed_ts = "2026-12-24 03:16 UTC"
+    (data_dir / "site_data.json").write_text(
+        json.dumps({"meta": {"generated_at_utc": fixed_ts}}),
+        encoding="utf-8",
+    )
+
+    build_github_pages(DEFAULT_PATHS, output_dir=tmp_path, preserve_timestamp=True)
+    data = json.loads((tmp_path / "data" / "site_data.json").read_text(encoding="utf-8"))
+    assert data["meta"]["generated_at_utc"] == fixed_ts
+    assert data["meta"]["disclaimer"] == PREVENTIVE_DISCLAIMER

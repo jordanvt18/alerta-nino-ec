@@ -227,3 +227,253 @@ def test_generate_canton_pdf_report_bytes() -> None:
     pdf_bytes = generate_canton_pdf_report(canton_row, prov_fc, enso_df, model_col="pred_ens_mm")
     assert pdf_bytes.startswith(b"%PDF-")
     assert len(pdf_bytes) > 15_000
+
+
+def _make_santa_elena_naranja_row() -> pd.Series:
+    return pd.Series(
+        {
+            "pcode": "EC2401",
+            "canton": "Santa Elena",
+            "prov_pcode": "EC24",
+            "provincia": "Santa Elena",
+            "region": "Costa",
+            "period_key": "peak_1_3m",
+            "target_label": "Pico 1–3m",
+            "model": "Ensemble (GB + TFT)",
+            "risk_index": 70.8,
+            "alert_level": "Naranja",
+            "population_2022": 186_687.0,
+            "pop_density_hab_km2": 50.9,
+            "elevation_mean_m": 87.0,
+            "forecast_anom_mm": 152.3,
+            "forecast_anom_pct": 105.0,
+            "forecast_precip_mm": 297.4,
+            "clim_mean_mm": 145.1,
+            "oni": 2.73,
+            "roni": 2.15,
+            "nino12_anom": 5.68,
+            "canton_wet_ratio": 1.02,
+            "hazard_score": 69.3,
+            "lowland_score": 88.0,
+            "density_score": 52.0,
+            "exposure_score": 71.8,
+        }
+    )
+
+
+def _make_duran_rojo_row() -> pd.Series:
+    return pd.Series(
+        {
+            "pcode": "EC0907",
+            "canton": "Duran",
+            "prov_pcode": "EC09",
+            "provincia": "Guayas",
+            "region": "Costa",
+            "period_key": "peak_1_3m",
+            "target_label": "Pico 1–3m",
+            "model": "Ensemble (GB + TFT)",
+            "risk_index": 81.4,
+            "alert_level": "Rojo",
+            "population_2022": 303_910.0,
+            "pop_density_hab_km2": 935.0,
+            "elevation_mean_m": 3.0,
+            "forecast_anom_mm": 225.3,
+            "forecast_anom_pct": 116.1,
+            "forecast_precip_mm": 419.4,
+            "clim_mean_mm": 194.1,
+            "oni": 2.73,
+            "roni": 2.15,
+            "nino12_anom": 5.68,
+            "canton_wet_ratio": 1.12,
+            "hazard_score": 76.6,
+            "lowland_score": 98.0,
+            "density_score": 76.0,
+            "exposure_score": 88.1,
+        }
+    )
+
+
+def _make_guayaquil_rojo_row() -> pd.Series:
+    return pd.Series(
+        {
+            "pcode": "EC0901",
+            "canton": "Guayaquil",
+            "prov_pcode": "EC09",
+            "provincia": "Guayas",
+            "region": "Costa",
+            "period_key": "peak_1_3m",
+            "target_label": "Pico 1–3m",
+            "model": "Ensemble (GB + TFT)",
+            "risk_index": 77.7,
+            "alert_level": "Rojo",
+            "population_2022": 2_746_403.0,
+            "pop_density_hab_km2": 620.5,
+            "elevation_mean_m": 19.0,
+            "forecast_anom_mm": 170.2,
+            "forecast_anom_pct": 116.1,
+            "forecast_precip_mm": 316.8,
+            "clim_mean_mm": 146.6,
+            "oni": 2.73,
+            "roni": 2.15,
+            "nino12_anom": 5.68,
+            "canton_wet_ratio": 1.05,
+            "hazard_score": 72.7,
+            "lowland_score": 94.0,
+            "density_score": 72.0,
+            "exposure_score": 84.1,
+        }
+    )
+
+
+def _extract_pdf_pages_text(pdf_bytes: bytes) -> list[str]:
+    """Pure-Python text extractor for ReportLab PDFs (supports ASCII85Decode + FlateDecode)."""
+    import base64
+    import re
+    import zlib
+
+    def _decode_pdf_str(raw: bytes) -> str:
+        def _repl(match: re.Match[bytes]) -> bytes:
+            esc = match.group(1)
+            if esc.isdigit():
+                return bytes([int(esc, 8) & 0xFF])
+            return {
+                b"n": b"\n",
+                b"r": b"\r",
+                b"t": b"\t",
+                b"b": b"\b",
+                b"f": b"\f",
+                b"(": b"(",
+                b")": b")",
+                b"\\": b"\\",
+            }.get(esc, esc)
+
+        unescaped = re.sub(rb"\\([0-7]{1,3}|[nrtbf()\\])", _repl, raw)
+        return unescaped.decode("latin-1", errors="ignore")
+
+    def _decode_stream(hdr: bytes, data: bytes) -> str:
+        if b"/Subtype /Image" in hdr or b"/Subtype/Image" in hdr:
+            return ""
+        payload = data.strip()
+        try:
+            if b"ASCII85Decode" in hdr:
+                payload = base64.a85decode(payload, adobe=True)
+            content = zlib.decompress(payload) if b"FlateDecode" in hdr else payload
+        except (ValueError, zlib.error):
+            return ""
+        chunks: list[str] = []
+        for m in re.finditer(rb"\(((?:\\.|[^\\()])*)\)\s*Tj|\[((?:.|\n)*?)\]\s*TJ", content):
+            if m.group(1) is not None:
+                chunks.append(_decode_pdf_str(m.group(1)))
+            elif m.group(2) is not None:
+                parts = [
+                    _decode_pdf_str(sm.group(1))
+                    for sm in re.finditer(rb"\(((?:\\.|[^\\()])*)\)", m.group(2))
+                ]
+                chunks.append("".join(parts))
+        return " ".join(c for c in chunks if c)
+
+    streams: list[str] = []
+    for m in re.finditer(rb"<<(.*?)>>\s*stream\r?\n(.*?)endstream", pdf_bytes, re.DOTALL):
+        text = _decode_stream(m.group(1), m.group(2))
+        if text.strip():
+            streams.append(text)
+    return streams
+
+
+def _measure_pdf_story_heights(story: list[object], avail_w: float, avail_h: float) -> list[float]:
+    from reportlab.platypus import PageBreak, Spacer
+
+    heights: list[float] = []
+    cur_h = 0.0
+    prev_space_after = 0.0
+    for item in story:
+        if isinstance(item, PageBreak):
+            heights.append(cur_h)
+            cur_h = 0.0
+            prev_space_after = 0.0
+            continue
+        if isinstance(item, Spacer):
+            cur_h += float(item.height)
+            prev_space_after = 0.0
+            continue
+        space_before = float(getattr(item, "getSpaceBefore", lambda: 0.0)())
+        space_after = float(getattr(item, "getSpaceAfter", lambda: 0.0)())
+        _, h = item.wrap(avail_w, avail_h)  # type: ignore[attr-defined]
+        cur_h += max(prev_space_after, space_before) + float(h)
+        prev_space_after = space_after
+    heights.append(cur_h)
+    return heights
+
+
+def test_pdf_santa_elena_naranja_and_duran_rojo_safety_and_layout() -> None:
+    import re
+
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.units import inch
+
+    from alerta_nino_ec.pages.build_site import INAMHI_ALERTS_URL, PREVENTIVE_DISCLAIMER
+    from alerta_nino_ec.reports.pdf_generator import _build_canton_pdf_story
+
+    prov_fc = pd.DataFrame(
+        {
+            "horizon": [1, 2, 3, 4, 5, 6],
+            "target_date": pd.date_range("2026-12-01", periods=6, freq="MS"),
+            "y_clim_mean_mm": [80.0, 210.0, 250.0, 220.0, 140.0, 40.0],
+            "pred_ens_mm": [40.0, 90.0, 110.0, 85.0, 30.0, 10.0],
+        }
+    )
+    enso_df = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-01", periods=36, freq="MS"),
+            "oni": [0.8] * 36,
+            "roni": [0.6] * 36,
+            "nino12_anom": [1.5] * 36,
+        }
+    )
+
+    banned = [
+        "rodillas",
+        "mitad de la llanta",
+        "desconecta breakers",
+        "corta energía eléctrica",
+        "evacúa de forma preventiva",
+        "evacúa de inmediato",
+    ]
+    avail_w = letter[0] - 1.2 * inch
+    avail_h = letter[1] - 0.9 * inch
+
+    for row in [
+        _make_santa_elena_naranja_row(),
+        _make_duran_rojo_row(),
+        _make_guayaquil_rojo_row(),
+    ]:
+        pdf_bytes = generate_canton_pdf_report(row, prov_fc, enso_df, model_col="pred_ens_mm")
+        n_pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf_bytes))
+        assert n_pages == 2, f"{row['canton']} expected 2 pages, got {n_pages}"
+
+        pages = _extract_pdf_pages_text(pdf_bytes)
+        assert len(pages) == 2, f"{row['canton']} extracted {len(pages)} text streams"
+        p1, p2 = pages[0], pages[1]
+
+        disc_idx = p1.find(PREVENTIVE_DISCLAIMER)
+        inamhi_idx = p1.find(INAMHI_ALERTS_URL.replace("https://", ""))
+        kpi_idx = p1.find("Indicador")
+        assert disc_idx != -1, f"{row['canton']} missing disclaimer on page 1"
+        assert inamhi_idx != -1, f"{row['canton']} missing INAMHI alerts URL on page 1"
+        assert kpi_idx != -1 and disc_idx < kpi_idx and inamhi_idx < kpi_idx
+
+        p_all_lower = (p1 + " " + p2).lower()
+        for phrase in banned:
+            assert phrase not in p_all_lower, f"{row['canton']} contains banned phrase {phrase!r}"
+
+        assert "No cruces a pie ni en vehículo calles, vías o cauces inundados." in p2
+        assert "No manipules el tablero eléctrico" in p2
+        if row["alert_level"] == "Rojo":
+            assert "Prepara una ruta segura" in p2
+            assert "sigue las órdenes oficiales de evacuación" in p2
+
+        story = _build_canton_pdf_story(row, prov_fc, enso_df, model_col="pred_ens_mm")
+        heights = _measure_pdf_story_heights(story, avail_w, avail_h)
+        assert len(heights) == 2
+        assert heights[0] <= avail_h, f"{row['canton']} page 1 overflow: {heights[0]} > {avail_h}"
+        assert heights[1] <= avail_h, f"{row['canton']} page 2 overflow: {heights[1]} > {avail_h}"
