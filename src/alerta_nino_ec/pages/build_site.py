@@ -9,6 +9,7 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote_plus, urlencode
 
 import geopandas as gpd
 import pandas as pd
@@ -469,6 +470,48 @@ def _format_month_es(date_val: Any) -> str:
     """Format a timestamp into short Spanish month-year label (e.g. ``Ene 2027``)."""
     ts = pd.to_datetime(date_val)
     return f"{MONTH_NAMES_ES.get(int(ts.month), str(ts.month))} {int(ts.year)}"
+
+
+VALID_OPERATIONAL_HORIZONS: tuple[str, ...] = (
+    "peak_1_3m",
+    "peak_1_6m",
+    "h=1",
+    "h=2",
+    "h=3",
+    "h=4",
+    "h=5",
+    "h=6",
+)
+
+
+def build_share_url(
+    pcode: str,
+    perfil: str = "hogar",
+    mode: str = "operational",
+    horizonte: str | None = None,
+    evento: str | None = None,
+    modelo: str | None = None,
+    base_url: str = PAGES_URL,
+) -> str:
+    """Build canonical shareable URL matching frontend ``URLSearchParams`` order."""
+    safe_perfil = perfil if perfil in ACTION_PROFILES else "hogar"
+    safe_mode = mode if mode in {"operational", "event"} else "operational"
+    params: list[tuple[str, str]] = [
+        ("canton", pcode),
+        ("perfil", safe_perfil),
+        ("modo", safe_mode),
+    ]
+    if safe_mode == "event":
+        default_event = next(iter(TEST_EVENT_WINDOWS))
+        safe_event = evento if evento in TEST_EVENT_WINDOWS else default_event
+        params.append(("evento", safe_event))
+    else:
+        safe_horizon = horizonte if horizonte in VALID_OPERATIONAL_HORIZONS else "peak_1_3m"
+        params.append(("horizonte", safe_horizon))
+    safe_model = modelo or "Ensemble (GB + TFT)"
+    params.append(("modelo", safe_model))
+    clean_base = base_url.split("?", 1)[0]
+    return f"{clean_base}?{urlencode(params, quote_via=quote_plus)}"
 
 
 def _export_compact_geojson(src_path: Path, dst_path: Path) -> int:

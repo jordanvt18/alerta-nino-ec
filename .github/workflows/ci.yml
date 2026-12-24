@@ -54,6 +54,9 @@ jobs:
             --cov-report=term-missing \
             --cov-fail-under=70
 
+      - name: Frontend JS tests (Node)
+        run: node --test tests/test_frontend_share.mjs
+
       - name: Verify GitHub Pages citizen site rebuild
         run: |
           uv run alerta-nino build-pages

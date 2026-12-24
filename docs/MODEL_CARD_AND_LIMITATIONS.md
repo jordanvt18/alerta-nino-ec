@@ -107,3 +107,18 @@ Comparación de estaciones pluviométricas puntuales (`GHCN-Daily`) contra la me
 5. **Dependencia de fuentes satelitales:** Mientras `datosabiertos.gob.ec` mantenga bloqueos automáticos, el monitoreo depende de la latencia de **CHIRPS v2 prelim/final** (`WFP/HDX`) y de las `15` estaciones `GHCN-Daily`.
 6. **Extremos inéditos:** En `2026-11` NOAA CPC registra `ONI = +2.73 °C` y `Niño 1+2 = +5.68 °C`, valores que superan parcialmente el rango de entrenamiento histórico; tanto GB como TFT-LSTM recortan la extrapolación estandarizada a `±4.5σ` para evitar predicciones numéricamente divergentes.
 7. **Cobertura cartográfica vigente (222 cantones en Ecuador):** Tras la creación de **Sevilla Don Bosco** (Morona Santiago, noviembre de 2024), Ecuador cuenta oficialmente con `222` cantones. Las capas abiertas de referencia empleadas en el pipeline (`HDX OCHA COD-AB` e `INEC Censo 2022`) contienen `221` cantones más `3` zonas no delimitadas (`224` polígonos), manteniendo a Sevilla Don Bosco integrado dentro del cantón Morona hasta que dichas fuentes publiquen el polígono y censo desagregado.
+
+---
+
+## 7. Separación Temporal y Contrato de Enlaces Compartibles
+
+Para garantizar reproducibilidad entre la interfaz web, WhatsApp, `Copiar enlace`, `Copiar resumen` y los boletines PDF (dinámicos jsPDF y estáticos ReportLab), la plataforma centraliza la construcción y validación de URLs mediante `URLSearchParams` (JS) y `build_share_url()` (Python):
+
+- **Modo operativo:** `?canton=<pcode>&perfil=<perfil>&modo=operational&horizonte=<horizonte>&modelo=<modelo>`
+  - `horizonte` válido: `peak_1_3m`, `peak_1_6m`, `h=1`..`h=6`.
+  - Ejemplo: `https://jordanvt18.github.io/alerta-nino-ec/?canton=EC0901&perfil=hogar&modo=operational&horizonte=peak_1_3m&modelo=Ensemble+%28GB+%2B+TFT%29`
+- **Escenario histórico:** `?canton=<pcode>&perfil=<perfil>&modo=event&evento=<evento>&modelo=<modelo>`
+  - `evento` válido: `1997-98`, `2015-16`, `2023-24`.
+  - Ejemplo: `https://jordanvt18.github.io/alerta-nino-ec/?canton=EC0901&perfil=hogar&modo=event&evento=1997-98&modelo=Ensemble+%28GB+%2B+TFT%29`
+- **Compatibilidad y seguridad:** Los enlaces antiguos (`?canton=...&perfil=...`) se abren en modo operativo (`peak_1_3m`, `Ensemble (GB + TFT)`). Cualquier parámetro inválido o cruzado (`evento` en modo operativo o `horizonte` en modo histórico) se descarta y revierte al valor predeterminado seguro.
+- **Aislamiento temporal:** En modo histórico se oculta y limpia el calendario futuro de 6 meses, nunca se muestran `latest_oni` ni `latest_nino12` como si fueran históricos, y las marcas de las listas preventivas de referencia se guardan bajo claves separadas en `localStorage` (`alerta_nino_ec_chk_hist_<evento>_...`).

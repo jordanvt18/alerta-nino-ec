@@ -149,3 +149,77 @@ def test_build_github_pages_preserves_timestamp(tmp_path: Path) -> None:
     data = json.loads((tmp_path / "data" / "site_data.json").read_text(encoding="utf-8"))
     assert data["meta"]["generated_at_utc"] == fixed_ts
     assert data["meta"]["disclaimer"] == PREVENTIVE_DISCLAIMER
+
+
+def test_build_share_url_canonical_schema_and_fallbacks() -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    from alerta_nino_ec.pages.build_site import PAGES_URL, build_share_url
+
+    op_url = build_share_url(
+        "EC0901",
+        perfil="hogar",
+        mode="operational",
+        horizonte="peak_1_3m",
+        evento="1997-98",  # cross-mode param must be excluded
+        modelo="Ensemble (GB + TFT)",
+    )
+    assert op_url.startswith(PAGES_URL + "?")
+    op_qs = parse_qs(urlparse(op_url).query)
+    assert list(op_qs.keys()) == ["canton", "perfil", "modo", "horizonte", "modelo"]
+    assert op_qs == {
+        "canton": ["EC0901"],
+        "perfil": ["hogar"],
+        "modo": ["operational"],
+        "horizonte": ["peak_1_3m"],
+        "modelo": ["Ensemble (GB + TFT)"],
+    }
+    assert "evento=" not in op_url
+    assert op_url.endswith("modelo=Ensemble+%28GB+%2B+TFT%29")
+
+    ev_url = build_share_url(
+        "EC0901",
+        perfil="gad",
+        mode="event",
+        horizonte="h=2",  # cross-mode param must be excluded
+        evento="2023-24",
+        modelo="Observado (CHIRPS v2)",
+    )
+    ev_qs = parse_qs(urlparse(ev_url).query)
+    assert list(ev_qs.keys()) == ["canton", "perfil", "modo", "evento", "modelo"]
+    assert ev_qs["evento"] == ["2023-24"]
+    assert "horizonte=" not in ev_url
+
+    # Invalid values fall back safely without raising
+    fb_op = build_share_url("EC2401", perfil="invalid", mode="bogus", horizonte="h=99")
+    fb_op_qs = parse_qs(urlparse(fb_op).query)
+    assert fb_op_qs["perfil"] == ["hogar"]
+    assert fb_op_qs["modo"] == ["operational"]
+    assert fb_op_qs["horizonte"] == ["peak_1_3m"]
+    assert fb_op_qs["modelo"] == ["Ensemble (GB + TFT)"]
+
+    fb_ev = build_share_url("EC2401", perfil="hogar", mode="event", evento="1900-01")
+    fb_ev_qs = parse_qs(urlparse(fb_ev).query)
+    assert fb_ev_qs["evento"] == ["1997-98"]
+
+
+def test_template_temporal_separation_and_share_controls(tmp_path: Path) -> None:
+    out_dir = tmp_path / "docs_out"
+    index_path = build_github_pages(DEFAULT_PATHS, output_dir=out_dir)
+    html = index_path.read_text(encoding="utf-8")
+
+    for token in (
+        'id="historical-mode-banner"',
+        'id="cal-operational-section"',
+        'id="cal-historical-section"',
+        'id="hist-cal-grid"',
+        'id="hist-enso-strip"',
+        'id="btn-copy-link"',
+        'id="btn-back-operational"',
+        'id="checklist-hist-note"',
+        "function buildShareUrl(",
+        "function copyLink(",
+        "function getHistoricalEnsoSummary(",
+        "function getHistoricalMonthlySeries(",
+    ):
+        assert token in html, f"Missing expected temporal/share token: {token}"

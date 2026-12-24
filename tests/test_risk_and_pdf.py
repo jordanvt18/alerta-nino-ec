@@ -477,3 +477,206 @@ def test_pdf_santa_elena_naranja_and_duran_rojo_safety_and_layout() -> None:
         assert len(heights) == 2
         assert heights[0] <= avail_h, f"{row['canton']} page 1 overflow: {heights[0]} > {avail_h}"
         assert heights[1] <= avail_h, f"{row['canton']} page 2 overflow: {heights[1]} > {avail_h}"
+
+
+def test_pdf_historical_mode_excludes_future_forecast_and_current_enso() -> None:
+    import re
+
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.units import inch
+
+    from alerta_nino_ec.pages.build_site import build_share_url
+    from alerta_nino_ec.reports.pdf_generator import _build_canton_pdf_story
+
+    # Intentionally supply FUTURE operational forecasts and CURRENT 2024-2026 ENSO values
+    # to verify historical PDF generation never leaks them into an event analysis PDF.
+    op_prov_fc = pd.DataFrame(
+        {
+            "horizon": [1, 2, 3, 4, 5, 6],
+            "origin_date": [pd.Timestamp("2026-11-01")] * 6,
+            "target_date": pd.date_range("2026-12-01", periods=6, freq="MS"),
+            "y_clim_mean_mm": [80.0, 210.0, 250.0, 220.0, 140.0, 40.0],
+            "pred_ens_mm": [40.0, 90.0, 110.0, 85.0, 30.0, 10.0],
+        }
+    )
+    enso_current_only = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-10-01", periods=25, freq="MS"),
+            "oni": [2.73] * 25,
+            "roni": [2.15] * 25,
+            "nino12_anom": [5.68] * 25,
+        }
+    )
+    enso_with_1997 = pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "date": pd.date_range("1997-05-01", periods=16, freq="MS"),
+                    "oni": [2.37 if i == 7 else 1.5 for i in range(16)],
+                    "roni": [2.28 if i == 7 else 1.4 for i in range(16)],
+                    "nino12_anom": [3.96 if i == 3 else 2.2 for i in range(16)],
+                }
+            ),
+            enso_current_only,
+        ],
+        ignore_index=True,
+    )
+    bt_1997 = pd.DataFrame(
+        {
+            "station_id": ["EC09"] * 16,
+            "provincia": ["Guayas"] * 16,
+            "event_name": ["1997-98"] * 16,
+            "horizon": [1] * 16,
+            "target_date": pd.date_range("1997-05-01", periods=16, freq="MS"),
+            "y_anom_mm": [30.0 + i * 25.0 for i in range(16)],
+            "pred_ens_mm": [20.0 + i * 20.0 for i in range(16)],
+        }
+    )
+
+    row_1997 = pd.Series(
+        {
+            "pcode": "EC0901",
+            "canton": "Guayaquil",
+            "prov_pcode": "EC09",
+            "provincia": "Guayas",
+            "region": "Costa",
+            "period_key": "1997-98",
+            "target_label": "Pico El Niño 1997-98",
+            "model": "Ensemble (GB + TFT)",
+            "risk_index": 86.3,
+            "alert_level": "Rojo",
+            "population_2022": 2_746_403.0,
+            "pop_density_hab_km2": 620.5,
+            "elevation_mean_m": 19.0,
+            "forecast_anom_mm": 349.0,
+            "forecast_anom_pct": 150.0,
+            "forecast_precip_mm": 581.6,
+            "clim_mean_mm": 232.6,
+            "oni": 1.91,
+            "roni": 1.82,
+            "nino12_anom": 2.64,
+            "canton_wet_ratio": 1.05,
+            "hazard_score": 83.5,
+            "lowland_score": 94.0,
+            "density_score": 72.0,
+            "exposure_score": 84.1,
+        }
+    )
+
+    row_2015_missing_enso = row_1997.copy()
+    row_2015_missing_enso["period_key"] = "2015-16"
+    row_2015_missing_enso["target_label"] = "Pico El Niño 2015-16"
+    row_2015_missing_enso["model"] = "Observado (CHIRPS v2)"
+    row_2015_missing_enso["oni"] = float("nan")
+    row_2015_missing_enso["roni"] = float("nan")
+    row_2015_missing_enso["nino12_anom"] = float("nan")
+    row_2015_missing_enso["alert_level"] = "Naranja"
+    row_2015_missing_enso["risk_index"] = 60.9
+
+    avail_w = letter[0] - 1.2 * inch
+    avail_h = letter[1] - 0.9 * inch
+
+    # Case 1: 1997-98 with verifiable historical backtest & ENSO
+    pdf_97 = generate_canton_pdf_report(
+        row_1997,
+        op_prov_fc,
+        enso_with_1997,
+        model_col="pred_ens_mm",
+        backtest_df=bt_1997,
+        profile="gad",
+    )
+    assert len(re.findall(rb"/Type\s*/Page[^s]", pdf_97)) == 2
+    p1_97, p2_97 = _extract_pdf_pages_text(pdf_97)
+    all_97 = p1_97 + " " + p2_97
+    assert "May 1997" in p1_97 and "Ago 1998" in p1_97
+    assert "NO ES UN AVISO VIGENTE" in p1_97
+    assert "+1.91 / +1.82" in p1_97
+    assert "+2.64" in p1_97
+    assert "2.73" not in all_97 and "5.68" not in all_97
+    assert "Pronóstico mensual" not in all_97
+    assert "Dic 2026" not in all_97 and "Ene 2027" not in all_97
+    assert "2027-01" not in all_97 and "2027-02" not in all_97
+    assert "Ejercicio Histórico" in p2_97
+    expected_97_url = build_share_url(
+        "EC0901", perfil="gad", mode="event", evento="1997-98", modelo="Ensemble (GB + TFT)"
+    )
+    assert expected_97_url in p2_97.replace(" ", "")
+    heights_97 = _measure_pdf_story_heights(
+        _build_canton_pdf_story(
+            row_1997, op_prov_fc, enso_with_1997, backtest_df=bt_1997, profile="gad"
+        ),
+        avail_w,
+        avail_h,
+    )
+    assert heights_97[0] <= avail_h and heights_97[1] <= avail_h
+
+    # Case 2: 2015-16 without backtest_df and without historical ENSO rows
+    pdf_15 = generate_canton_pdf_report(
+        row_2015_missing_enso,
+        op_prov_fc,
+        enso_current_only,
+        model_col="y_anom_mm",
+        backtest_df=None,
+        profile="hogar",
+    )
+    assert len(re.findall(rb"/Type\s*/Page[^s]", pdf_15)) == 2
+    p1_15, p2_15 = _extract_pdf_pages_text(pdf_15)
+    all_15 = p1_15 + " " + p2_15
+    assert "May 2015" in p1_15 and "Ago 2016" in p1_15
+    assert "No disponible" in p1_15
+    assert "2.73" not in all_15 and "5.68" not in all_15
+    assert "Pronóstico mensual" not in all_15
+    assert "Dic 2026" not in all_15 and "Ene 2027" not in all_15
+    assert "2027-01" not in all_15 and "2027-02" not in all_15
+    assert "solo está disponible en modo operativo" in p1_15
+    expected_15_url = build_share_url(
+        "EC0901",
+        perfil="hogar",
+        mode="event",
+        evento="2015-16",
+        modelo="Observado (CHIRPS v2)",
+    )
+    assert expected_15_url in p2_15.replace(" ", "")
+    heights_15 = _measure_pdf_story_heights(
+        _build_canton_pdf_story(
+            row_2015_missing_enso, op_prov_fc, enso_current_only, profile="hogar"
+        ),
+        avail_w,
+        avail_h,
+    )
+    assert heights_15[0] <= avail_h and heights_15[1] <= avail_h
+
+
+def test_pdf_operational_mode_includes_reference_dates_and_canonical_url() -> None:
+    from alerta_nino_ec.pages.build_site import build_share_url
+
+    row = _make_guayaquil_rojo_row()
+    prov_fc = pd.DataFrame(
+        {
+            "horizon": [1, 2, 3, 4, 5, 6],
+            "origin_date": [pd.Timestamp("2026-11-01")] * 6,
+            "target_date": pd.date_range("2026-12-01", periods=6, freq="MS"),
+            "y_clim_mean_mm": [80.0, 210.0, 250.0, 220.0, 140.0, 40.0],
+            "pred_ens_mm": [40.0, 90.0, 110.0, 85.0, 30.0, 10.0],
+        }
+    )
+    enso_df = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-01", periods=34, freq="MS"),
+            "oni": [0.8] * 34,
+            "roni": [0.6] * 34,
+            "nino12_anom": [1.5] * 34,
+        }
+    )
+    pdf_bytes = generate_canton_pdf_report(row, prov_fc, enso_df, model_col="pred_ens_mm")
+    p1, p2 = _extract_pdf_pages_text(pdf_bytes)
+    assert "2026-11-01" in p1
+    assert "Oct 2026" in p1
+    expected_url = build_share_url(
+        "EC0901",
+        perfil="hogar",
+        mode="operational",
+        horizonte="peak_1_3m",
+        modelo="Ensemble (GB + TFT)",
+    )
+    assert expected_url in p2.replace(" ", "")

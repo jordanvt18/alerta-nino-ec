@@ -291,6 +291,35 @@
       background: #ecfdf5; border: 1px solid #86efac; border-radius: 10px;
       padding: 0.85rem 1rem; margin-bottom: 1rem; font-size: 0.86rem; color: #064e3b;
     }
+    .hist-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem;
+      background: #eff6ff; border: 1px solid #93c5fd; border-left: 5px solid #1d4ed8;
+      color: #1e3a8a; border-radius: 10px; padding: 0.72rem 0.95rem; margin-bottom: 0.9rem;
+      font-size: 0.84rem; font-weight: 600;
+    }
+    .period-meta {
+      font-size: 0.78rem; color: var(--muted); margin: -0.25rem 0 0.6rem; font-weight: 600;
+    }
+    .hist-note {
+      font-size: 0.79rem; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe;
+      border-radius: 7px; padding: 0.45rem 0.65rem; margin: 0.35rem 0 0.5rem;
+    }
+    .hist-enso-strip {
+      font-size: 0.76rem; color: #334155; background: var(--soft); border: 1px solid var(--border);
+      border-radius: 7px; padding: 0.42rem 0.6rem; margin-top: 0.45rem;
+    }
+    .cal-card.hist-peak {
+      border-color: #1d4ed8; background: #eff6ff;
+    }
+    .checklist-hist-note {
+      font-size: 0.77rem; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe;
+      border-radius: 6px; padding: 0.35rem 0.55rem; margin: 0.3rem 0 0.45rem; font-weight: 600;
+    }
+    @media (max-width: 520px) {
+      .action-btns { grid-template-columns: 1fr; }
+      .header-top h1 { font-size: 1.32rem; }
+      .hist-banner { flex-direction: column; align-items: flex-start; }
+    }
     footer {
       text-align: center; font-size: 0.78rem; color: var(--muted);
       padding: 1.25rem 1rem 2.2rem;
@@ -367,10 +396,16 @@
 
       <!-- TAB 1: CITIZEN ACTION & MAP -->
       <section class="panel active" id="tab-citizen">
+        <div class="hist-banner" id="historical-mode-banner" style="display:none;" role="status">
+          <span id="historical-mode-banner-text"></span>
+          <button class="btn" id="btn-back-operational" type="button">Volver al pronóstico operativo</button>
+        </div>
+
         <div class="two-col">
           <!-- LEFT: MY CANTON CARD -->
           <div class="card">
             <h2 id="canton-title">Ficha de tu cantón</h2>
+            <p class="period-meta" id="canton-period-meta"></p>
             <div class="semaforo-box" id="semaforo-box">
               <div class="lights">
                 <span class="light" id="l-Verde" title="Verde: Bajo"></span>
@@ -387,34 +422,45 @@
 
             <div class="mini-kpis" id="canton-kpis"></div>
 
-            <h3>📅 Lluvias esperadas en los próximos 6 meses</h3>
-            <div class="cal-grid" id="cal-grid"></div>
-            <p style="font-size:0.74rem;color:var(--muted);margin:0.35rem 0 0;">
-              Comparación frente a lo que llueve normalmente cada mes en tu cantón (promedio histórico sin años de prueba).
-            </p>
+            <div id="cal-operational-section">
+              <h3>📅 Lluvias esperadas en los próximos 6 meses</h3>
+              <div class="cal-grid" id="cal-grid"></div>
+              <p style="font-size:0.74rem;color:var(--muted);margin:0.35rem 0 0;" id="cal-op-footnote">
+                Comparación frente a lo que llueve normalmente cada mes en tu cantón (promedio histórico sin años de prueba).
+              </p>
+            </div>
+
+            <div id="cal-historical-section" style="display:none;">
+              <h3 id="hist-cal-title"></h3>
+              <p class="hist-note" id="hist-cal-note"></p>
+              <div class="cal-grid" id="hist-cal-grid"></div>
+              <div class="hist-enso-strip" id="hist-enso-strip"></div>
+            </div>
 
             <div class="action-btns">
               <button class="btn btn-wa" id="btn-wa" type="button">💬 Compartir resumen preventivo por WhatsApp</button>
               <button class="btn" id="btn-copy" type="button">📋 Copiar resumen</button>
+              <button class="btn" id="btn-copy-link" type="button">🔗 Copiar enlace</button>
               <button class="btn btn-pdf" id="btn-pdf" type="button">📄 Descargar Guía PDF</button>
             </div>
             <p style="font-size:0.74rem;color:var(--muted);margin:0.4rem 0 0;">
-              ¿Quieres ver un ejemplo impreso? <a href="reports/alerta_nino_guayaquil.pdf" target="_blank" rel="noopener">Boletín PDF de Guayaquil (ReportLab)</a>.
+              ¿Quieres ver un ejemplo impreso? <a href="reports/alerta_nino_guayaquil.pdf" target="_blank" rel="noopener">Boletín operativo de ejemplo: Guayaquil (ReportLab)</a>.
             </p>
           </div>
 
           <!-- RIGHT: INTERACTIVE CHECKLIST -->
           <div class="card">
-            <h2>✅ ¿Qué puedes hacer hoy?</h2>
-            <p style="font-size:0.84rem;color:var(--muted);margin:0 0 0.3rem;">
+            <h2 id="checklist-title">✅ ¿Qué puedes hacer hoy?</h2>
+            <p id="checklist-subtitle" style="font-size:0.84rem;color:var(--muted);margin:0 0 0.3rem;">
               Elige tu perfil para ver medidas concretas para este cantón. Tus marcas se guardan automáticamente en este dispositivo.
             </p>
+            <p id="checklist-hist-note" class="checklist-hist-note" style="display:none;"></p>
             <div class="profile-tabs" id="profile-tabs"></div>
             <div class="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
             <div class="progress-lbl" id="progress-lbl"></div>
             <ul class="checklist" id="checklist"></ul>
 
-            <h3>Descomposición del riesgo (0–100)</h3>
+            <h3 id="comp-title">Descomposición del riesgo (0–100)</h3>
             <div id="chart-comp" style="height:175px;"></div>
           </div>
         </div>
@@ -456,13 +502,13 @@
           </div>
           <div id="map"></div>
           <p style="font-size:0.78rem;color:var(--muted);margin:0.45rem 0 0;">
-            Haz clic en cualquier cantón del mapa para abrir su semáforo, calendario de lluvias y plan de acción.
+            Haz clic en cualquier cantón del mapa para abrir su semáforo, serie de lluvias y plan de acción.
           </p>
         </div>
 
         <!-- TOP 15 -->
         <div class="card">
-          <h2>Cantones prioritarios (mayor riesgo en este escenario)</h2>
+          <h2 id="top-table-title">Cantones prioritarios (mayor riesgo en este escenario)</h2>
           <div class="table-wrap">
             <table>
               <thead>
@@ -665,6 +711,14 @@ const PERIOD_LABELS = {
   "h=1": "+1 mes", "h=2": "+2 meses", "h=3": "+3 meses",
   "h=4": "+4 meses", "h=5": "+5 meses", "h=6": "+6 meses"
 };
+const OPERATIONAL_PERIODS = ["peak_1_3m", "peak_1_6m", "h=1", "h=2", "h=3", "h=4", "h=5", "h=6"];
+const MONTH_NAMES_ES = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const BACKTEST_SERIES_KEYS = {
+  "Observado (CHIRPS v2)": "obs",
+  "Ensemble (GB + TFT)": "ens",
+  "Gradient Boosting": "gb",
+  "TFT-LSTM (PyTorch)": "tft"
+};
 
 let SITE = null, GEO = null, MAP = null, GEO_LAYER = null;
 let SELECTED_PCODE = "EC0901";
@@ -673,6 +727,133 @@ let ACTIVE_PROFILE = "hogar";
 const normText = s => (s || "").toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const fmtNum = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toLocaleString("es-EC", { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtSign = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : `${v >= 0 ? "+" : ""}${Number(v).toFixed(d)}`;
+
+function formatYearMonthEs(ym) {
+  const m = String(ym || "").match(/^(\d{4})-(\d{2})/);
+  if (!m) return String(ym || "");
+  const mon = Number(m[2]);
+  return `${MONTH_NAMES_ES[mon] || m[2]} ${m[1]}`;
+}
+
+function getAvailableEvents() {
+  const evMap = (SITE && SITE.risk_events) || {};
+  const keys = Object.keys(evMap);
+  const ordered = ((SITE && SITE.enso && SITE.enso.test_events) || []).map(ev => ev.name);
+  return keys.sort((a, b) => {
+    const ia = ordered.indexOf(a);
+    const ib = ordered.indexOf(b);
+    const ra = ia === -1 ? 99 : ia;
+    const rb = ib === -1 ? 99 : ib;
+    return ra !== rb ? ra - rb : a.localeCompare(b);
+  });
+}
+
+function getEventWindow(eventKey) {
+  const list = (SITE && SITE.enso && SITE.enso.test_events) || [];
+  const hit = list.find(ev => ev.name === eventKey);
+  if (!hit || !hit.start || !hit.end) return null;
+  const startYm = String(hit.start).slice(0, 7);
+  const endYm = String(hit.end).slice(0, 7);
+  return {
+    name: hit.name,
+    startYm,
+    endYm,
+    rangeLabel: `${formatYearMonthEs(startYm)} – ${formatYearMonthEs(endYm)}`
+  };
+}
+
+function getHistoricalEnsoSummary(eventKey) {
+  const win = getEventWindow(eventKey);
+  const e = SITE && SITE.enso;
+  if (!win || !e || !Array.isArray(e.dates) || !e.dates.length) return null;
+
+  const findPeak = arr => {
+    if (!Array.isArray(arr)) return { value: null, date: null, label: null };
+    let bestVal = null;
+    let bestDate = null;
+    for (let i = 0; i < e.dates.length; i++) {
+      const ym = String(e.dates[i]).slice(0, 7);
+      if (ym < win.startYm || ym > win.endYm) continue;
+      const v = arr[i];
+      if (v === null || v === undefined || Number.isNaN(Number(v))) continue;
+      const num = Number(v);
+      if (bestVal === null || num > bestVal) {
+        bestVal = num;
+        bestDate = ym;
+      }
+    }
+    return {
+      value: bestVal,
+      date: bestDate,
+      label: bestDate ? formatYearMonthEs(bestDate) : null
+    };
+  };
+
+  const oni = findPeak(e.oni);
+  const roni = findPeak(e.roni);
+  const n12 = findPeak(e.nino12_anom);
+  if (oni.value === null && roni.value === null && n12.value === null) return null;
+  return {
+    startYm: win.startYm,
+    endYm: win.endYm,
+    rangeLabel: win.rangeLabel,
+    peakOni: oni.value,
+    peakOniDate: oni.date,
+    peakOniLabel: oni.label,
+    peakRoni: roni.value,
+    peakRoniDate: roni.date,
+    peakRoniLabel: roni.label,
+    peakNino12: n12.value,
+    peakNino12Date: n12.date,
+    peakNino12Label: n12.label
+  };
+}
+
+function getOperationalModelAnomalySeries(prov, model) {
+  if (!prov || !Array.isArray(prov.fc_dates)) return [];
+  const len = prov.fc_dates.length;
+  if (model === "Gradient Boosting" && Array.isArray(prov.fc_gb)) return prov.fc_gb;
+  if (model === "TFT-LSTM (PyTorch)" && Array.isArray(prov.fc_tft)) return prov.fc_tft;
+  if (model === "Persistencia" && Array.isArray(prov.fc_pers)) return prov.fc_pers;
+  if (model === "Climatología") return new Array(len).fill(0);
+  return Array.isArray(prov.fc_ens) ? prov.fc_ens : new Array(len).fill(0);
+}
+
+function getHistoricalMonthlySeries(prov, eventKey, model, ratio = 1.0) {
+  const bt = prov && prov.backtest && prov.backtest[eventKey] && prov.backtest[eventKey]["1"];
+  const key = BACKTEST_SERIES_KEYS[model];
+  if (!bt || !key || !Array.isArray(bt.dates) || !bt.dates.length || !Array.isArray(bt[key])) {
+    return null;
+  }
+  const win = getEventWindow(eventKey);
+  const validIndices = [];
+  for (let i = 0; i < bt.dates.length; i++) {
+    const ym = String(bt.dates[i]).slice(0, 7);
+    if (win && (ym < win.startYm || ym > win.endYm)) continue;
+    const raw = bt[key][i];
+    if (raw === null || raw === undefined || Number.isNaN(Number(raw))) continue;
+    validIndices.push(i);
+  }
+  if (!validIndices.length) return null;
+
+  const dates = validIndices.map(i => String(bt.dates[i]).slice(0, 7));
+  const values = validIndices.map(i => Number(bt[key][i]) * ratio);
+  const obsValues = validIndices.map(i => {
+    const v = Array.isArray(bt.obs) ? bt.obs[i] : null;
+    return (v === null || v === undefined || Number.isNaN(Number(v))) ? null : Number(v) * ratio;
+  });
+
+  let peakIdx = 0;
+  for (let i = 1; i < values.length; i++) {
+    if (values[i] > values[peakIdx]) peakIdx = i;
+  }
+  const winSize = Math.min(6, dates.length);
+  const start = Math.max(0, Math.min(peakIdx - 2, dates.length - winSize));
+  const windowIndices = [];
+  for (let i = start; i < start + winSize; i++) windowIndices.push(i);
+
+  return { dates, values, obsValues, peakIdx, windowIndices };
+}
 
 function pointInRing(pt, ring) {
   let inside = false;
@@ -698,24 +879,98 @@ function pointInGeometry(lon, lat, geom) {
   return false;
 }
 
+function getQueryState() {
+  const cantons = (SITE && SITE.cantons) || {};
+  const profiles = (SITE && SITE.action_profiles) || {};
+  const safeCanton = cantons[SELECTED_PCODE] ? SELECTED_PCODE : (cantons.EC0901 ? "EC0901" : (Object.keys(cantons)[0] || "EC0901"));
+  const safeProfile = profiles[ACTIVE_PROFILE] ? ACTIVE_PROFILE : (profiles.hogar ? "hogar" : (Object.keys(profiles)[0] || "hogar"));
+
+  const modeEl = document.getElementById("ctrl-mode");
+  const periodEl = document.getElementById("ctrl-period");
+  const modelEl = document.getElementById("ctrl-model");
+  const rawMode = modeEl ? modeEl.value : "operational";
+  const safeMode = rawMode === "event" ? "event" : "operational";
+
+  if (safeMode === "event") {
+    const events = getAvailableEvents();
+    const safeEvent = periodEl && events.includes(periodEl.value) ? periodEl.value : (events[0] || "");
+    const evModels = sortModels(Object.keys((SITE && SITE.risk_events && SITE.risk_events[safeEvent]) || {}));
+    const safeModel = modelEl && evModels.includes(modelEl.value)
+      ? modelEl.value
+      : (evModels.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (evModels[0] || ""));
+    return { canton: safeCanton, perfil: safeProfile, modo: "event", horizonte: null, evento: safeEvent, modelo: safeModel };
+  }
+
+  const opModels = sortModels(Object.keys((SITE && SITE.risk_operational) || {}));
+  const safeModel = modelEl && opModels.includes(modelEl.value)
+    ? modelEl.value
+    : (opModels.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (opModels[0] || ""));
+  const modelPeriods = (SITE && SITE.risk_operational && SITE.risk_operational[safeModel]) || {};
+  const availablePeriods = OPERATIONAL_PERIODS.filter(k => Boolean(modelPeriods[k]));
+  const fallbackPeriods = availablePeriods.length ? availablePeriods : Object.keys(modelPeriods);
+  const safeHorizon = periodEl && fallbackPeriods.includes(periodEl.value)
+    ? periodEl.value
+    : (fallbackPeriods.includes("peak_1_3m") ? "peak_1_3m" : (fallbackPeriods[0] || "peak_1_3m"));
+  return { canton: safeCanton, perfil: safeProfile, modo: "operational", horizonte: safeHorizon, evento: null, modelo: safeModel };
+}
+
+function buildUrlSearchParams(state = getQueryState()) {
+  const params = new URLSearchParams();
+  params.set("canton", state.canton);
+  params.set("perfil", state.perfil);
+  params.set("modo", state.modo);
+  if (state.modo === "event") {
+    params.set("evento", state.evento);
+  } else {
+    params.set("horizonte", state.horizonte);
+  }
+  params.set("modelo", state.modelo);
+  return params;
+}
+
+function buildShareUrl(state = getQueryState()) {
+  const base = (SITE && SITE.meta && SITE.meta.pages_url)
+    ? SITE.meta.pages_url
+    : `${window.location.origin || "https://jordanvt18.github.io"}${window.location.pathname}`;
+  const cleanUrl = new URL(base);
+  cleanUrl.search = buildUrlSearchParams(state).toString();
+  return cleanUrl.toString();
+}
+
 function readUrlState() {
   const params = new URLSearchParams(window.location.search);
+  const cantons = (SITE && SITE.cantons) || {};
+  const profiles = (SITE && SITE.action_profiles) || {};
+
   const c = params.get("canton");
+  SELECTED_PCODE = (c && cantons[c]) ? c : (cantons.EC0901 ? "EC0901" : (Object.keys(cantons)[0] || "EC0901"));
+
   const p = params.get("perfil");
-  if (c && SITE.cantons[c]) SELECTED_PCODE = c;
-  if (p && SITE.action_profiles[p]) ACTIVE_PROFILE = p;
+  ACTIVE_PROFILE = (p && profiles[p]) ? p : (profiles.hogar ? "hogar" : (Object.keys(profiles)[0] || "hogar"));
+
+  const rawMode = params.get("modo");
+  const safeMode = rawMode === "event" ? "event" : "operational";
+  const modeEl = document.getElementById("ctrl-mode");
+  if (modeEl) modeEl.value = safeMode;
+
+  const rawPeriod = safeMode === "event" ? params.get("evento") : params.get("horizonte");
+  const rawModel = params.get("modelo");
+  populateModeSelectors(rawPeriod, rawModel);
+  return getQueryState();
 }
 
 function syncUrlState() {
-  const params = new URLSearchParams(window.location.search);
-  params.set("canton", SELECTED_PCODE);
-  params.set("perfil", ACTIVE_PROFILE);
+  const params = buildUrlSearchParams();
   const newUrl = `${window.location.pathname}?${params.toString()}`;
   window.history.replaceState({}, "", newUrl);
 }
 
-function getStorageKey(pcode, profile, tier) {
+function getStorageKey(pcode, profile, tier, mode = "operational", period = "") {
   const suffix = profile === "hogar" && (tier === "Naranja" || tier === "Rojo") ? "_v2" : "";
+  if (mode === "event") {
+    const safePeriod = period || "hist";
+    return `alerta_nino_ec_chk_hist_${safePeriod}_${pcode}_${profile}_${tier}${suffix}`;
+  }
   return `alerta_nino_ec_chk_${pcode}_${profile}_${tier}${suffix}`;
 }
 
@@ -735,13 +990,13 @@ async function init() {
     ]);
     SITE = await dataResp.json();
     GEO = await geoResp.json();
-    readUrlState();
     document.getElementById("loading").style.display = "none";
     document.getElementById("app").style.display = "block";
     renderNationalBanner();
     renderEmergencyContacts();
     setupTabs();
     setupControls();
+    readUrlState();
     setupProfileTabs();
     initMap();
     refreshAll(false);
@@ -815,23 +1070,40 @@ function sortModels(keys) {
   });
 }
 
-function populateModeSelectors() {
+function populateModeSelectors(preferredPeriod = null, preferredModel = null) {
   const mode = document.getElementById("ctrl-mode").value;
   const selModel = document.getElementById("ctrl-model");
   const selPeriod = document.getElementById("ctrl-period");
   selModel.innerHTML = "";
   selPeriod.innerHTML = "";
   if (mode === "operational") {
-    const models = sortModels(Object.keys(SITE.risk_operational));
+    const models = sortModels(Object.keys((SITE && SITE.risk_operational) || {}));
     models.forEach(m => selModel.add(new Option(m, m)));
-    ["peak_1_3m","peak_1_6m","h=1","h=2","h=3","h=4","h=5","h=6"].forEach(k => selPeriod.add(new Option(PERIOD_LABELS[k], k)));
-    selModel.value = models.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (models[0] || "");
-    selPeriod.value = "peak_1_3m";
+    const chosenModel = preferredModel && models.includes(preferredModel)
+      ? preferredModel
+      : (models.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (models[0] || ""));
+    selModel.value = chosenModel;
+
+    const modelPeriods = (SITE && SITE.risk_operational && SITE.risk_operational[chosenModel]) || {};
+    const orderedPeriods = OPERATIONAL_PERIODS.filter(k => Boolean(modelPeriods[k]));
+    const periods = orderedPeriods.length ? orderedPeriods : Object.keys(modelPeriods);
+    periods.forEach(k => selPeriod.add(new Option(PERIOD_LABELS[k] || k, k)));
+    selPeriod.value = preferredPeriod && periods.includes(preferredPeriod)
+      ? preferredPeriod
+      : (periods.includes("peak_1_3m") ? "peak_1_3m" : (periods[0] || ""));
   } else {
-    ["1997-98","2015-16","2023-24"].forEach(ev => selPeriod.add(new Option("El Niño " + ev, ev)));
-    const models = sortModels(Object.keys(SITE.risk_events[selPeriod.value] || {}));
+    const events = getAvailableEvents();
+    events.forEach(ev => selPeriod.add(new Option("El Niño " + ev, ev)));
+    const chosenEvent = preferredPeriod && events.includes(preferredPeriod)
+      ? preferredPeriod
+      : (events[0] || "");
+    selPeriod.value = chosenEvent;
+
+    const models = sortModels(Object.keys((SITE && SITE.risk_events && SITE.risk_events[chosenEvent]) || {}));
     models.forEach(m => selModel.add(new Option(m, m)));
-    selModel.value = models.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (models[0] || "");
+    selModel.value = preferredModel && models.includes(preferredModel)
+      ? preferredModel
+      : (models.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (models[0] || ""));
   }
 }
 
@@ -848,10 +1120,40 @@ function setupControls() {
     dl.appendChild(opt);
   });
 
-  document.getElementById("ctrl-mode").addEventListener("change", () => { populateModeSelectors(); refreshAll(false); });
-  ["ctrl-model","ctrl-period","ctrl-region","ctrl-prov"].forEach(id => {
+  document.getElementById("ctrl-mode").addEventListener("change", () => {
+    populateModeSelectors();
+    refreshAll(false);
+  });
+  document.getElementById("ctrl-period").addEventListener("change", () => {
+    if (document.getElementById("ctrl-mode").value === "event") {
+      populateModeSelectors(
+        document.getElementById("ctrl-period").value,
+        document.getElementById("ctrl-model").value
+      );
+    }
+    refreshAll(false);
+  });
+  document.getElementById("ctrl-model").addEventListener("change", () => {
+    if (document.getElementById("ctrl-mode").value === "operational") {
+      populateModeSelectors(
+        document.getElementById("ctrl-period").value,
+        document.getElementById("ctrl-model").value
+      );
+    }
+    refreshAll(false);
+  });
+  ["ctrl-region", "ctrl-prov"].forEach(id => {
     document.getElementById(id).addEventListener("change", () => refreshAll(false));
   });
+
+  const backBtn = document.getElementById("btn-back-operational");
+  if (backBtn) {
+    backBtn.addEventListener("click", () => {
+      document.getElementById("ctrl-mode").value = "operational";
+      populateModeSelectors();
+      refreshAll(false);
+    });
+  }
 
   const searchEl = document.getElementById("ctrl-search");
   const handleSearch = () => {
@@ -892,6 +1194,7 @@ function setupControls() {
   document.getElementById("btn-galapagos").addEventListener("click", () => MAP.setView([-0.6, -90.5], 8));
   document.getElementById("btn-wa").addEventListener("click", shareWhatsApp);
   document.getElementById("btn-copy").addEventListener("click", copySummary);
+  document.getElementById("btn-copy-link").addEventListener("click", copyLink);
   document.getElementById("btn-pdf").addEventListener("click", downloadCantonPdf);
 }
 
@@ -975,18 +1278,19 @@ function getSelectedRecord() {
   };
 }
 
-function buildPlainReason(sel, mode = "operational") {
+function buildPlainReason(sel, mode = "operational", eventKey = "") {
   const terrain = sel.elevation_mean_m < 300
     ? `es una zona baja (${fmtNum(sel.elevation_mean_m, 0)} m), más propensa a inundaciones y anegamientos`
     : `es zona media/andina (${fmtNum(sel.elevation_mean_m, 0)} m), donde el principal cuidado son crecidas de quebradas y deslizamientos`;
   if (mode === "event") {
+    const evTag = eventKey ? `El Niño ${eventKey}` : "este escenario histórico";
     if (sel.anom_mm > 15) {
-      return `En este escenario histórico se estimaron ~${fmtNum(sel.anom_mm, 0)} mm extra de lluvia (+${fmtNum(Math.max(0, sel.anom_pct), 0)}% sobre lo normal) y ${terrain}.`;
+      return `Durante ${evTag} se estimó un pico de ~${fmtNum(sel.anom_mm, 0)} mm extra de lluvia (+${fmtNum(Math.max(0, sel.anom_pct), 0)}% sobre lo normal) y ${terrain}.`;
     }
     if (sel.anom_mm >= -10) {
-      return `En este escenario histórico las lluvias estuvieron cerca del promedio habitual y ${terrain}.`;
+      return `Durante ${evTag} las lluvias estuvieron cerca del promedio habitual y ${terrain}.`;
     }
-    return `En este escenario histórico las lluvias estuvieron por debajo del promedio habitual, pero ${terrain}.`;
+    return `Durante ${evTag} las lluvias estuvieron por debajo del promedio habitual, pero ${terrain}.`;
   }
   if (sel.anom_mm > 15) {
     return `Se esperan ~${fmtNum(sel.anom_mm, 0)} mm extra de lluvia (+${fmtNum(Math.max(0, sel.anom_pct), 0)}% sobre lo normal) y ${terrain}.`;
@@ -999,11 +1303,12 @@ function buildPlainReason(sel, mode = "operational") {
 
 function refreshAll(zoomToSelected = false) {
   const riskMap = getActiveRiskMap();
-  const mode = document.getElementById("ctrl-mode").value;
+  const state = getQueryState();
+  const mode = state.modo;
+  const model = state.modelo;
+  const period = mode === "event" ? state.evento : state.horizonte;
   const region = document.getElementById("ctrl-region").value;
   const prov = document.getElementById("ctrl-prov").value;
-  const model = document.getElementById("ctrl-model").value;
-  const period = document.getElementById("ctrl-period").value;
 
   const rows = Object.keys(SITE.cantons)
     .map(pcode => {
@@ -1017,8 +1322,9 @@ function refreshAll(zoomToSelected = false) {
   if (!rows.some(r => r.pcode === SELECTED_PCODE) && rows.length) SELECTED_PCODE = rows[0].pcode;
   syncUrlState();
 
+  const evWin = mode === "event" ? getEventWindow(period) : null;
   const mapScenarioLbl = mode === "event"
-    ? `Escenario histórico El Niño ${period}`
+    ? `Escenario histórico El Niño ${period}${evWin ? ` (${evWin.rangeLabel})` : ""}`
     : (PERIOD_LABELS[period] || period);
   document.getElementById("map-title").textContent = `🗺️ Mapa Cantonal — ${mapScenarioLbl} (${model})`;
 
@@ -1042,8 +1348,10 @@ function refreshAll(zoomToSelected = false) {
       const pcode = feat.properties.pcode;
       const c = SITE.cantons[pcode], r = riskMap[pcode];
       if (pcode === SELECTED_PCODE) targetLayer = layer;
+      const levelLbl = mode === "event" ? `Índice histórico (${period})` : "Nivel preventivo";
+      const rainLbl = mode === "event" ? "Anomalía pico" : "Lluvia extra";
       const tip = c && r
-        ? `<strong>${c.canton}</strong> (${c.provincia})<br>Nivel preventivo: <b>${r[1]}</b> (${fmtNum(r[0], 1)}/100)<br>Lluvia extra: ${fmtSign(r[3], 0)} mm<br>Habitantes: ${c.population_2022.toLocaleString("es-EC")}`
+        ? `<strong>${c.canton}</strong> (${c.provincia})<br>${levelLbl}: <b>${r[1]}</b> (${fmtNum(r[0], 1)}/100)<br>${rainLbl}: ${fmtSign(r[3], 0)} mm<br>Habitantes: ${c.population_2022.toLocaleString("es-EC")}`
         : feat.properties.canton;
       layer.bindTooltip(tip, { sticky: true });
       layer.on("click", () => { SELECTED_PCODE = pcode; refreshAll(false); });
@@ -1072,56 +1380,185 @@ function refreshAll(zoomToSelected = false) {
 function renderSelectedCanton() {
   const sel = getSelectedRecord();
   if (!sel) return;
-  const mode = document.getElementById("ctrl-mode").value;
+  const state = getQueryState();
+  const mode = state.modo;
+  const model = state.modelo;
+  const period = mode === "event" ? state.evento : state.horizonte;
+  const evWin = mode === "event" ? getEventWindow(period) : null;
   const disclaimer = (SITE.meta && SITE.meta.disclaimer) || PREVENTIVE_DISCLAIMER;
   const inamhiUrl = (SITE.meta && SITE.meta.inamhi_alerts_url) || INAMHI_ALERTS_URL;
 
+  const histBanner = document.getElementById("historical-mode-banner");
+  const histBannerText = document.getElementById("historical-mode-banner-text");
+  if (histBanner) {
+    if (mode === "event") {
+      histBanner.style.display = "flex";
+      if (histBannerText) {
+        histBannerText.textContent =
+          `Escenario histórico El Niño ${period}${evWin ? ` (${evWin.rangeLabel})` : ""} · Modelo: ${model}. Análisis retrospectivo de referencia; NO corresponde a una alerta ni a un pronóstico operativo vigente.`;
+      }
+    } else {
+      histBanner.style.display = "none";
+      if (histBannerText) histBannerText.textContent = "";
+    }
+  }
+
   document.getElementById("canton-title").textContent = `${sel.canton} · ${sel.provincia} (${sel.region})`;
+  const metaEl = document.getElementById("canton-period-meta");
+  if (metaEl) {
+    metaEl.textContent = mode === "event"
+      ? `Escenario histórico · El Niño ${period}${evWin ? ` (${evWin.rangeLabel})` : ""} · Modelo: ${model} · Referencia retrospectiva (no vigente)`
+      : `Modo operativo · Horizonte: ${PERIOD_LABELS[period] || sel.target_label || period} · Modelo: ${model} · Emisión: ${(SITE.meta && SITE.meta.origin_date) || "N/D"}`;
+  }
+
   const semBox = document.getElementById("semaforo-box");
   semBox.style.background = TIER_BG[sel.level] || "#f8fafc";
-  ["Verde","Amarillo","Naranja","Rojo"].forEach(t => {
+  ["Verde", "Amarillo", "Naranja", "Rojo"].forEach(t => {
     const el = document.getElementById("l-" + t);
     el.className = "light" + (t === sel.level ? ` on-${t}` : "");
   });
-  const modePrefix = mode === "event" ? "[ESCENARIO HISTÓRICO] " : "";
+  const modePrefix = mode === "event" ? `[ESCENARIO HISTÓRICO ${period}] ` : "";
   document.getElementById("sem-title").textContent = `${modePrefix}${sel.level.toUpperCase()} (${fmtNum(sel.risk, 1)}/100) — ${TIER_MEANING[sel.level] || ""}`;
-  document.getElementById("sem-reason").textContent = buildPlainReason(sel, mode);
+  document.getElementById("sem-reason").textContent = buildPlainReason(sel, mode, period);
   const discEl = document.getElementById("canton-disclaimer");
   if (discEl) {
-    discEl.innerHTML = `${disclaimer}. Avisos oficiales: <a href="${inamhiUrl}" target="_blank" rel="noopener">INAMHI</a> · SNGR · Emergencias: <strong>ECU 911</strong>.`;
+    const histLead = mode === "event" ? "<strong>Análisis histórico (no es aviso vigente).</strong> " : "";
+    discEl.innerHTML = `${histLead}${disclaimer}. Avisos oficiales: <a href="${inamhiUrl}" target="_blank" rel="noopener">INAMHI</a> · SNGR · Emergencias: <strong>ECU 911</strong>.`;
   }
 
-  document.getElementById("canton-kpis").innerHTML = `
-    <div class="mini-kpi"><div class="ml">Lluvia estimada</div><div class="mv">${fmtNum(sel.fc_mm, 0)} mm</div></div>
-    <div class="mini-kpi"><div class="ml">Lo normal</div><div class="mv">${fmtNum(sel.clim_mm, 0)} mm</div></div>
-    <div class="mini-kpi"><div class="ml">Diferencia</div><div class="mv">${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)</div></div>
-    <div class="mini-kpi"><div class="ml">Habitantes</div><div class="mv">${sel.population_2022.toLocaleString("es-EC")}</div></div>
-  `;
+  if (mode === "event") {
+    document.getElementById("canton-kpis").innerHTML = `
+      <div class="mini-kpi"><div class="ml">Lluvia pico (${period})</div><div class="mv">${fmtNum(sel.fc_mm, 0)} mm</div></div>
+      <div class="mini-kpi"><div class="ml">Normal histórica</div><div class="mv">${fmtNum(sel.clim_mm, 0)} mm</div></div>
+      <div class="mini-kpi"><div class="ml">Anomalía pico</div><div class="mv">${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)</div></div>
+      <div class="mini-kpi"><div class="ml">Habitantes (Censo 2022)</div><div class="mv">${sel.population_2022.toLocaleString("es-EC")}</div></div>
+    `;
+  } else {
+    document.getElementById("canton-kpis").innerHTML = `
+      <div class="mini-kpi"><div class="ml">Lluvia estimada</div><div class="mv">${fmtNum(sel.fc_mm, 0)} mm</div></div>
+      <div class="mini-kpi"><div class="ml">Lo normal</div><div class="mv">${fmtNum(sel.clim_mm, 0)} mm</div></div>
+      <div class="mini-kpi"><div class="ml">Diferencia</div><div class="mv">${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)</div></div>
+      <div class="mini-kpi"><div class="ml">Habitantes</div><div class="mv">${sel.population_2022.toLocaleString("es-EC")}</div></div>
+    `;
+  }
 
-  // 6-month plain-Spanish calendar
+  // Strictly separate operational 6-month forecast vs historical event monthly series
   const prov = SITE.provinces[sel.prov_pcode];
   const ratio = sel.canton_wet_ratio || 1.0;
+  const opSec = document.getElementById("cal-operational-section");
+  const histSec = document.getElementById("cal-historical-section");
   const calEl = document.getElementById("cal-grid");
-  if (prov && prov.fc_dates && prov.fc_dates.length) {
-    calEl.innerHTML = prov.fc_dates.map((d, i) => {
-      const lbl = (prov.fc_labels && prov.fc_labels[i]) || d;
-      const clim = Math.max(0, (prov.fc_clim[i] || 0) * ratio);
-      const anom = (prov.fc_ens[i] || 0) * ratio;
-      const est = Math.max(0, clim + anom);
-      const pct = clim > 5 ? (anom / clim) * 100 : 0;
-      let tag = "Normal", col = "#16a34a";
-      if (anom >= 120 || (pct >= 65 && anom >= 45)) { tag = "Muy intensa"; col = "#dc2626"; }
-      else if (anom >= 60 || (pct >= 35 && anom >= 25)) { tag = "Lluvia fuerte"; col = "#ea580c"; }
-      else if (anom >= 20 || (pct >= 15 && anom >= 10)) { tag = "Más lluvia"; col = "#d97706"; }
-      return `
-        <div class="cal-card">
-          <div class="cal-m">${lbl}</div>
-          <span class="cal-tag" style="background:${col}">${tag}</span>
-          <div class="cal-mm">${fmtNum(est, 0)} mm</div>
-          <div class="cal-norm">Normal ${fmtNum(clim, 0)} mm</div>
-        </div>
-      `;
-    }).join("");
+  const histCalEl = document.getElementById("hist-cal-grid");
+  const histTitleEl = document.getElementById("hist-cal-title");
+  const histNoteEl = document.getElementById("hist-cal-note");
+  const histEnsoEl = document.getElementById("hist-enso-strip");
+
+  if (mode === "operational") {
+    if (opSec) opSec.style.display = "block";
+    if (histSec) histSec.style.display = "none";
+    if (histCalEl) histCalEl.innerHTML = "";
+    if (histEnsoEl) histEnsoEl.innerHTML = "";
+    if (prov && prov.fc_dates && prov.fc_dates.length) {
+      const modelAnoms = getOperationalModelAnomalySeries(prov, model);
+      calEl.innerHTML = prov.fc_dates.map((d, i) => {
+        const lbl = (prov.fc_labels && prov.fc_labels[i]) || d;
+        const clim = Math.max(0, (prov.fc_clim[i] || 0) * ratio);
+        const anom = (modelAnoms[i] || 0) * ratio;
+        const est = Math.max(0, clim + anom);
+        const pct = clim > 5 ? (anom / clim) * 100 : 0;
+        let tag = "Normal", col = "#16a34a";
+        if (anom >= 120 || (pct >= 65 && anom >= 45)) { tag = "Muy intensa"; col = "#dc2626"; }
+        else if (anom >= 60 || (pct >= 35 && anom >= 25)) { tag = "Lluvia fuerte"; col = "#ea580c"; }
+        else if (anom >= 20 || (pct >= 15 && anom >= 10)) { tag = "Más lluvia"; col = "#d97706"; }
+        return `
+          <div class="cal-card">
+            <div class="cal-m">${lbl}</div>
+            <span class="cal-tag" style="background:${col}">${tag}</span>
+            <div class="cal-mm">${fmtNum(est, 0)} mm</div>
+            <div class="cal-norm">Normal ${fmtNum(clim, 0)} mm</div>
+          </div>
+        `;
+      }).join("");
+    } else {
+      calEl.innerHTML = "";
+    }
+  } else {
+    if (opSec) opSec.style.display = "none";
+    calEl.innerHTML = "";
+    if (histSec) histSec.style.display = "block";
+    if (histTitleEl) {
+      histTitleEl.textContent = `🗂️ Serie histórica mensual — El Niño ${period}${evWin ? ` (${evWin.rangeLabel})` : ""}`;
+    }
+    const histSeries = getHistoricalMonthlySeries(prov, period, model, ratio);
+    if (histSeries) {
+      if (histNoteEl) {
+        histNoteEl.textContent =
+          `Ventana de 6 meses alrededor del pico histórico de anomalía (${formatYearMonthEs(histSeries.dates[histSeries.peakIdx])}) para ${sel.provincia} (${model}, horizonte retrospectivo h=1). La proyección a 6 meses solo está disponible en modo operativo.`;
+      }
+      if (histCalEl) {
+        histCalEl.innerHTML = histSeries.windowIndices.map(idx => {
+          const d = histSeries.dates[idx];
+          const val = histSeries.values[idx];
+          const obsVal = histSeries.obsValues[idx];
+          const isPeak = idx === histSeries.peakIdx;
+          let tag = "Cerca normal", col = "#16a34a";
+          if (val >= 120) { tag = "Anom. muy alta"; col = "#dc2626"; }
+          else if (val >= 60) { tag = "Anom. alta"; col = "#ea580c"; }
+          else if (val >= 15) { tag = "Sobre normal"; col = "#d97706"; }
+          else if (val <= -15) { tag = "Bajo normal"; col = "#0284c7"; }
+          const sub = (model === "Observado (CHIRPS v2)" || obsVal === null)
+            ? (isPeak ? "Pico observado" : "Anom. observada")
+            : `Obs. ${fmtSign(obsVal, 0)} mm`;
+          return `
+            <div class="cal-card${isPeak ? " hist-peak" : ""}">
+              <div class="cal-m">${formatYearMonthEs(d)}</div>
+              <span class="cal-tag" style="background:${col}">${tag}</span>
+              <div class="cal-mm">${fmtSign(val, 0)} mm</div>
+              <div class="cal-norm">${sub}</div>
+            </div>
+          `;
+        }).join("");
+      }
+    } else {
+      if (histNoteEl) {
+        histNoteEl.textContent =
+          "La proyección a 6 meses solo está disponible en modo operativo. No hay serie mensual histórica verificable para esta combinación.";
+      }
+      if (histCalEl) histCalEl.innerHTML = "";
+    }
+
+    if (histEnsoEl) {
+      const ensoHist = getHistoricalEnsoSummary(period);
+      if (ensoHist) {
+        const parts = [];
+        if (ensoHist.peakOni !== null) parts.push(`Pico ONI ${fmtSign(ensoHist.peakOni, 2)} °C (${ensoHist.peakOniLabel})`);
+        if (ensoHist.peakRoni !== null) parts.push(`Pico RONI ${fmtSign(ensoHist.peakRoni, 2)} °C (${ensoHist.peakRoniLabel})`);
+        if (ensoHist.peakNino12 !== null) parts.push(`Pico Niño 1+2 ${fmtSign(ensoHist.peakNino12, 2)} °C (${ensoHist.peakNino12Label})`);
+        histEnsoEl.textContent = `Indicadores ENSO históricos verificables (${ensoHist.rangeLabel}): ${parts.join(" · ")}. No se muestran valores actuales.`;
+      } else {
+        histEnsoEl.textContent =
+          "Indicadores ENSO históricos no disponibles en este extracto (no se muestran valores actuales).";
+      }
+    }
+  }
+
+  const pdfBtn = document.getElementById("btn-pdf");
+  if (pdfBtn) {
+    pdfBtn.textContent = mode === "event"
+      ? "📄 Descargar Análisis Histórico PDF"
+      : "📄 Descargar Guía PDF";
+  }
+  const compTitle = document.getElementById("comp-title");
+  if (compTitle) {
+    compTitle.textContent = mode === "event"
+      ? "Descomposición histórica del índice (0–100)"
+      : "Descomposición del riesgo (0–100)";
+  }
+  const topTitle = document.getElementById("top-table-title");
+  if (topTitle) {
+    topTitle.textContent = mode === "event"
+      ? `Cantones con mayor índice histórico — El Niño ${period} (${model})`
+      : "Cantones prioritarios (mayor riesgo en este escenario)";
   }
 
   renderChecklist();
@@ -1149,8 +1586,31 @@ function getChecklistItems(sel) {
 function renderChecklist() {
   const sel = getSelectedRecord();
   if (!sel) return;
+  const state = getQueryState();
+  const mode = state.modo;
+  const period = mode === "event" ? state.evento : state.horizonte;
+
+  const chkTitle = document.getElementById("checklist-title");
+  const chkSub = document.getElementById("checklist-subtitle");
+  const chkHistNote = document.getElementById("checklist-hist-note");
+  if (mode === "event") {
+    if (chkTitle) chkTitle.textContent = `📘 Medidas preventivas de referencia (El Niño ${period})`;
+    if (chkSub) chkSub.textContent = "Ejercicio retrospectivo de preparación según el nivel histórico alcanzado; tus marcas se guardan por separado del modo operativo.";
+    if (chkHistNote) {
+      chkHistNote.style.display = "block";
+      chkHistNote.textContent = `Escenario histórico El Niño ${period}: estas acciones son una guía de referencia pasada, NO una alerta vigente.`;
+    }
+  } else {
+    if (chkTitle) chkTitle.textContent = "✅ ¿Qué puedes hacer hoy?";
+    if (chkSub) chkSub.textContent = "Elige tu perfil para ver medidas concretas para este cantón. Tus marcas se guardan automáticamente en este dispositivo.";
+    if (chkHistNote) {
+      chkHistNote.style.display = "none";
+      chkHistNote.textContent = "";
+    }
+  }
+
   const items = getChecklistItems(sel);
-  const storeKey = getStorageKey(sel.pcode, ACTIVE_PROFILE, sel.level);
+  const storeKey = getStorageKey(sel.pcode, ACTIVE_PROFILE, sel.level, mode, period);
   const checked = new Set(loadChecked(storeKey));
   const ul = document.getElementById("checklist");
   ul.innerHTML = items.map((txt, idx) => `
@@ -1183,21 +1643,23 @@ function renderChecklist() {
 function buildShareMessage() {
   const sel = getSelectedRecord();
   if (!sel) return "";
-  const mode = document.getElementById("ctrl-mode").value;
-  const period = document.getElementById("ctrl-period").value;
-  const model = document.getElementById("ctrl-model").value;
+  const state = getQueryState();
+  const mode = state.modo;
+  const period = mode === "event" ? state.evento : state.horizonte;
+  const model = state.modelo;
+  const evWin = mode === "event" ? getEventWindow(period) : null;
   const prof = SITE.action_profiles[ACTIVE_PROFILE] || SITE.action_profiles.hogar;
   const disclaimer = (SITE.meta && SITE.meta.disclaimer) || PREVENTIVE_DISCLAIMER;
   const inamhiUrl = (SITE.meta && SITE.meta.inamhi_alerts_url) || INAMHI_ALERTS_URL;
-  const url = `${SITE.meta.pages_url}?canton=${sel.pcode}&perfil=${ACTIVE_PROFILE}`;
+  const url = buildShareUrl(state);
   const items = getChecklistItems(sel).slice(0, 3).map(t => `• ${t}`).join("\n");
 
   const header = mode === "event"
     ? `*Alerta Niño EC — ESCENARIO HISTÓRICO (El Niño ${period}; no es una situación actual)*`
     : `*Alerta Niño EC — Resumen preventivo (Pronóstico operativo)*`;
   const horizonLine = mode === "event"
-    ? `Escenario histórico: El Niño ${period} (${model}) — referencia pasada, no corresponde a una alerta actual`
-    : `Horizonte: ${PERIOD_LABELS[period] || sel.target_label || period} (${model})`;
+    ? `Escenario histórico: El Niño ${period}${evWin ? ` (${evWin.rangeLabel})` : ""} (${model}) — referencia pasada, no corresponde a una alerta actual`
+    : `Horizonte: ${PERIOD_LABELS[period] || sel.target_label || period} (${model}) · Emisión: ${(SITE.meta && SITE.meta.origin_date) || "N/D"}`;
   const adviceHeading = mode === "event"
     ? `Medidas preventivas de referencia (${prof.label}):`
     : `Medidas preventivas sugeridas (${prof.label}):`;
@@ -1208,7 +1670,7 @@ function buildShareMessage() {
     `Cantón: ${sel.canton} (${sel.provincia})\n` +
     `Nivel del índice: *${sel.level.toUpperCase()}* (${fmtNum(sel.risk, 1)}/100) — ${TIER_MEANING[sel.level] || ""}\n` +
     `${horizonLine}\n` +
-    `${buildPlainReason(sel, mode)}\n\n` +
+    `${buildPlainReason(sel, mode, period)}\n\n` +
     `${adviceHeading}\n${items}\n\n` +
     `Emergencias: ECU 911\nVer mapa y guía completa: ${url}`;
 }
@@ -1233,13 +1695,30 @@ function copySummary() {
   return text;
 }
 
+function copyLink() {
+  const url = buildShareUrl();
+  const btn = document.getElementById("btn-copy-link");
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => {
+      const prev = btn.textContent;
+      btn.textContent = "✅ Enlace copiado";
+      setTimeout(() => { btn.textContent = prev; }, 1800);
+    });
+  }
+  return url;
+}
+
 function downloadCantonPdf() {
   const { jsPDF } = window.jspdf;
   const sel = getSelectedRecord();
   if (!sel) return;
-  const mode = document.getElementById("ctrl-mode").value;
-  const period = document.getElementById("ctrl-period").value;
-  const model = document.getElementById("ctrl-model").value;
+  const state = getQueryState();
+  const mode = state.modo;
+  const period = mode === "event" ? state.evento : state.horizonte;
+  const model = state.modelo;
+  const evWin = mode === "event" ? getEventWindow(period) : null;
+  const winLabel = evWin ? evWin.rangeLabel : "";
+  const shareUrl = buildShareUrl(state);
   const prof = SITE.action_profiles[ACTIVE_PROFILE] || SITE.action_profiles.hogar;
   const disclaimer = (SITE.meta && SITE.meta.disclaimer) || PREVENTIVE_DISCLAIMER;
   const inamhiUrl = (SITE.meta && SITE.meta.inamhi_alerts_url) || INAMHI_ALERTS_URL;
@@ -1251,13 +1730,16 @@ function downloadCantonPdf() {
   doc.setFillColor(15, 39, 67);
   doc.rect(0, 0, 612, 72, "F");
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(16);
+  doc.setFontSize(15.5);
   const titleTxt = mode === "event"
-    ? "ALERTA NIÑO EC · Escenario Histórico"
+    ? `ALERTA NIÑO EC · Análisis Histórico`
     : "ALERTA NIÑO EC · Guía Preventiva Cantonal";
-  doc.text(titleTxt, 36, 32);
-  doc.setFontSize(10);
-  doc.text(`${sel.canton} (${sel.provincia}, ${sel.region}) · Perfil: ${prof.label}`, 36, 52);
+  doc.text(titleTxt, 36, 30);
+  doc.setFontSize(9.2);
+  const subtitleTxt = mode === "event"
+    ? `El Niño ${period}${winLabel ? ` (${winLabel})` : ""} · ${sel.canton} (${sel.provincia}) · ${prof.label}`
+    : `${sel.canton} (${sel.provincia}, ${sel.region}) · Perfil: ${prof.label}`;
+  doc.text(subtitleTxt, 36, 51);
 
   doc.setFillColor(TIER_COLORS[sel.level] || "#64748b");
   doc.roundedRect(448, 16, 128, 40, 6, 6, "F");
@@ -1267,86 +1749,138 @@ function downloadCantonPdf() {
   doc.text(`${fmtNum(sel.risk, 1)} / 100`, 512, 49, { align: "center" });
 
   // Prominent disclaimer box + official INAMHI URL BEFORE indicators or actions
-  let y = 84;
-  doc.setFontSize(8.5);
-  const discLines = doc.splitTextToSize(
-    `Aviso importante: ${disclaimer}. No simula inundaciones, deslizamientos ni caudales. Avisos oficiales INAMHI: ${inamhiUrl} · Emergencias: ECU 911.`,
-    522
-  );
-  const discLineH = 10.8;
-  const discBoxH = Math.max(36, discLines.length * discLineH + 14);
+  let y = 82;
+  doc.setFontSize(8.2);
+  const discBody = mode === "event"
+    ? `ANÁLISIS HISTÓRICO (NO ES UN AVISO VIGENTE) — El Niño ${period}${winLabel ? ` (${winLabel})` : ""}. ${disclaimer}. No simula inundaciones, deslizamientos ni caudales. Avisos oficiales INAMHI: ${inamhiUrl} · Emergencias: ECU 911.`
+    : `Aviso importante: ${disclaimer}. No simula inundaciones, deslizamientos ni caudales. Avisos oficiales INAMHI: ${inamhiUrl} · Emergencias: ECU 911.`;
+  const discLines = doc.splitTextToSize(discBody, 522);
+  const discLineH = 10.4;
+  const discBoxH = Math.max(36, discLines.length * discLineH + 12);
   doc.setFillColor(254, 243, 199);
   doc.setDrawColor(217, 119, 6);
   doc.roundedRect(36, y, 540, discBoxH, 4, 4, "FD");
   doc.setTextColor(120, 53, 15);
-  doc.text(discLines, 45, y + 14);
-  y += discBoxH + 16;
+  doc.text(discLines, 45, y + 13);
+  y += discBoxH + 14;
 
   // Meaning summary
   doc.setTextColor(15, 23, 42);
-  doc.setFontSize(10.5);
-  doc.text(`¿Qué significa este nivel para ${sel.canton}?`, 36, y);
-  y += 14;
-  doc.setFontSize(9);
+  doc.setFontSize(10.2);
+  doc.text(
+    mode === "event"
+      ? `Contexto histórico para ${sel.canton} — El Niño ${period}`
+      : `¿Qué significa este nivel para ${sel.canton}?`,
+    36,
+    y
+  );
+  y += 13;
+  doc.setFontSize(8.8);
   const reasonLabel = mode === "event"
-    ? `[ESCENARIO HISTÓRICO: El Niño ${period}, ${model}] ${buildPlainReason(sel, mode)}`
-    : `${TIER_MEANING[sel.level] || ""}. ${buildPlainReason(sel, mode)}`;
+    ? `[ANÁLISIS HISTÓRICO: El Niño ${period}${winLabel ? `, ${winLabel}` : ""}, ${model}] ${buildPlainReason(sel, mode, period)}`
+    : `${TIER_MEANING[sel.level] || ""}. ${buildPlainReason(sel, mode, period)}`;
   const reasonLines = doc.splitTextToSize(reasonLabel, 540);
   doc.text(reasonLines, 36, y);
-  y += reasonLines.length * 11.2 + 10;
+  y += reasonLines.length * 10.8 + 9;
 
-  // KPI table
+  // KPI table (strictly temporal: operational uses latest ENSO with date; historical uses verified event peaks only)
+  let kpiRows;
+  if (mode === "event") {
+    const ensoHist = getHistoricalEnsoSummary(period);
+    const histParts = [];
+    if (ensoHist && ensoHist.peakOni !== null) histParts.push(`ONI ${fmtSign(ensoHist.peakOni, 2)}`);
+    if (ensoHist && ensoHist.peakNino12 !== null) histParts.push(`N1+2 ${fmtSign(ensoHist.peakNino12, 2)}`);
+    const ensoHistText = histParts.length
+      ? `${histParts.join(" / ")} °C`
+      : "No disponible (se omiten actuales)";
+    kpiRows = [
+      [`Lluvia pico (${period})`, `${fmtNum(sel.fc_mm, 0)} mm/mes`, "Normal histórica", `${fmtNum(sel.clim_mm, 0)} mm/mes`],
+      ["Anomalía pico", `${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)`, "Habitantes (2022)", sel.population_2022.toLocaleString("es-EC")],
+      ["Elevación media", `${fmtNum(sel.elevation_mean_m, 0)} m s.n.m.`, `ENSO pico (${period})`, ensoHistText],
+      ["Evento / Ventana", `El Niño ${period}${winLabel ? ` (${winLabel})` : ""}`, "Modelo", model]
+    ];
+  } else {
+    const ensoRef = (SITE.meta && SITE.meta.latest_enso_label) || "actual";
+    const originRef = (SITE.meta && SITE.meta.origin_date) || "N/D";
+    kpiRows = [
+      ["Lluvia estimada", `${fmtNum(sel.fc_mm, 0)} mm/mes`, "Lluvia normal", `${fmtNum(sel.clim_mm, 0)} mm/mes`],
+      ["Diferencia estimada", `${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)`, "Habitantes (2022)", sel.population_2022.toLocaleString("es-EC")],
+      ["Elevación media", `${fmtNum(sel.elevation_mean_m, 0)} m s.n.m.`, `ONI / Niño 1+2 (${ensoRef})`, `${fmtSign(SITE.meta.latest_oni, 2)} / ${fmtSign(SITE.meta.latest_nino12, 2)} °C`],
+      ["Emisión / Horizonte", `${originRef} · ${PERIOD_LABELS[period] || period}`, "Modelo", model]
+    ];
+  }
   doc.autoTable({
     startY: y,
     head: [["Indicador", "Valor", "Indicador", "Valor"]],
-    body: [
-      ["Lluvia estimada", `${fmtNum(sel.fc_mm, 0)} mm/mes`, "Lluvia normal", `${fmtNum(sel.clim_mm, 0)} mm/mes`],
-      ["Diferencia estimada", `${fmtSign(sel.anom_mm, 0)} mm (${fmtSign(sel.anom_pct, 0)}%)`, "Habitantes (2022)", sel.population_2022.toLocaleString("es-EC")],
-      ["Elevación media", `${fmtNum(sel.elevation_mean_m, 0)} m s.n.m.`, "Índice ONI / Niño 1+2", `${fmtSign(SITE.meta.latest_oni, 2)} / ${fmtSign(SITE.meta.latest_nino12, 2)} °C`]
-    ],
-    theme: "grid", headStyles: { fillColor: [15, 39, 67] }, styles: { fontSize: 8.6, cellPadding: 4.5 }
+    body: kpiRows,
+    theme: "grid", headStyles: { fillColor: [15, 39, 67] }, styles: { fontSize: 8.1, cellPadding: 3.8 }
   });
-  y = doc.lastAutoTable.finalY + 18;
+  y = doc.lastAutoTable.finalY + 15;
 
-  // 6-month calendar (operational) or historical reference note (event)
+  // Operational 6-month forecast OR historical monthly anomaly table (never mix periods)
   const prov = SITE.provinces[sel.prov_pcode];
+  const ratio = sel.canton_wet_ratio || 1;
   if (mode === "operational" && prov && prov.fc_dates && prov.fc_dates.length) {
-    doc.setFontSize(10.5);
+    const modelAnoms = getOperationalModelAnomalySeries(prov, model);
+    doc.setFontSize(10.1);
     doc.setTextColor(15, 23, 42);
-    doc.text(`Calendario de lluvias (próximos 6 meses) — ${sel.provincia}`, 36, y);
-    const ratio = sel.canton_wet_ratio || 1;
+    doc.text(`Calendario de lluvias (próximos 6 meses) — ${sel.provincia} (${model})`, 36, y);
     doc.autoTable({
-      startY: y + 6,
+      startY: y + 5,
       head: [["Mes", "Estimado (mm)", "Normal (mm)", "Diferencia (mm)"]],
       body: prov.fc_dates.map((d, i) => {
         const clim = Math.max(0, (prov.fc_clim[i] || 0) * ratio);
-        const anom = (prov.fc_ens[i] || 0) * ratio;
+        const anom = (modelAnoms[i] || 0) * ratio;
         return [(prov.fc_labels && prov.fc_labels[i]) || d, fmtNum(Math.max(0, clim + anom), 0), fmtNum(clim, 0), fmtSign(anom, 0)];
       }),
-      theme: "striped", headStyles: { fillColor: [12, 74, 110] }, styles: { fontSize: 8.2, cellPadding: 3.5 }
+      theme: "striped", headStyles: { fillColor: [12, 74, 110] }, styles: { fontSize: 7.9, cellPadding: 3.2 }
     });
-    y = doc.lastAutoTable.finalY + 18;
+    y = doc.lastAutoTable.finalY + 15;
   } else if (mode === "event") {
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    const histLines = doc.splitTextToSize(
-      `Nota: Este documento muestra el escenario histórico El Niño ${period} (${model}) únicamente como referencia retrospectiva; no corresponde a una alerta ni a un pronóstico operativo actual.`,
-      540
-    );
-    doc.text(histLines, 36, y);
-    y += histLines.length * 11.2 + 14;
+    const histSeries = getHistoricalMonthlySeries(prov, period, model, ratio);
+    if (histSeries) {
+      doc.setFontSize(10.1);
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Serie histórica mensual (ventana pico) — El Niño ${period}`, 36, y);
+      doc.autoTable({
+        startY: y + 5,
+        head: [["Mes", `Anomalía ${model} (mm)`, "Observado CHIRPS v2 (mm)"]],
+        body: histSeries.windowIndices.map(idx => {
+          const obsVal = histSeries.obsValues[idx];
+          return [
+            formatYearMonthEs(histSeries.dates[idx]),
+            fmtSign(histSeries.values[idx], 1),
+            obsVal === null ? "N/D" : fmtSign(obsVal, 1)
+          ];
+        }),
+        theme: "striped", headStyles: { fillColor: [29, 78, 216] }, styles: { fontSize: 7.9, cellPadding: 3.2 }
+      });
+      y = doc.lastAutoTable.finalY + 15;
+    } else {
+      doc.setFontSize(8.6);
+      doc.setTextColor(71, 85, 105);
+      const histLines = doc.splitTextToSize(
+        `Nota: La proyección a 6 meses solo está disponible en modo operativo. No hay serie mensual histórica verificable para El Niño ${period} (${model}).`,
+        540
+      );
+      doc.text(histLines, 36, y);
+      y += histLines.length * 10.8 + 12;
+    }
   }
 
   // Preventive checklist with dynamic multi-line height tracking
   doc.setTextColor(15, 23, 42);
-  doc.setFontSize(10.5);
-  doc.text(`Plan de acción (${prof.label}) — Nivel ${sel.level.toUpperCase()}`, 36, y);
-  y += 16;
-  doc.setFontSize(8.8);
-  const itemLineH = 11.0;
+  doc.setFontSize(10.1);
+  const planHeading = mode === "event"
+    ? `Medidas de referencia (ejercicio histórico · ${prof.label}) — Nivel ${sel.level.toUpperCase()}`
+    : `Plan de acción (${prof.label}) — Nivel ${sel.level.toUpperCase()}`;
+  doc.text(planHeading, 36, y);
+  y += 14;
+  doc.setFontSize(8.5);
+  const itemLineH = 10.6;
   items.forEach(line => {
     const wrapped = doc.splitTextToSize(`[ ] ${line}`, 532);
-    const blockH = wrapped.length * itemLineH + 6;
+    const blockH = wrapped.length * itemLineH + 5;
     if (y + blockH > maxPageY) {
       y = maxPageY - blockH;
     }
@@ -1354,7 +1888,7 @@ function downloadCantonPdf() {
     y += blockH;
   });
 
-  // Page 2: Official channels + Technical decomposition + Footer
+  // Page 2: Official channels + Technical decomposition + Footer with exact share URL
   doc.addPage();
   let p2y = 48;
   doc.setFontSize(13);
@@ -1364,41 +1898,51 @@ function downloadCantonPdf() {
     startY: p2y + 12,
     head: [["Entidad", "Para qué sirve", "Acceso"]],
     body: (SITE.emergency_contacts || []).map(c => [c.name, c.role, `${c.contact} (${c.url})`]),
-    theme: "grid", headStyles: { fillColor: [185, 28, 28] }, styles: { fontSize: 8.6, cellPadding: 5 }
+    theme: "grid", headStyles: { fillColor: [185, 28, 28] }, styles: { fontSize: 8.5, cellPadding: 4.8 }
   });
-  p2y = doc.lastAutoTable.finalY + 24;
+  p2y = doc.lastAutoTable.finalY + 22;
 
-  doc.setFontSize(11.5);
+  doc.setFontSize(11.2);
   doc.setTextColor(15, 39, 67);
-  doc.text("Descomposición del Índice Preventivo Cantonal (0–100)", 36, p2y);
+  doc.text(
+    mode === "event"
+      ? `Descomposición Histórica del Índice — El Niño ${period} (0–100)`
+      : "Descomposición del Índice Preventivo Cantonal (0–100)",
+    36,
+    p2y
+  );
   doc.autoTable({
     startY: p2y + 10,
     head: [["Componente", "Puntaje", "Referencia"]],
     body: [
-      ["Exceso de lluvia (H)", fmtNum(sel.hazard, 1), "Anomalía estimada respecto a climatología local"],
+      ["Exceso de lluvia (H)", fmtNum(sel.hazard, 1), mode === "event" ? `Anomalía pico histórica (${period})` : "Anomalía estimada respecto a climatología local"],
       ["Zonas bajas (L)", fmtNum(sel.lowland_score, 1), `Elevación media DEM: ${fmtNum(sel.elevation_mean_m, 0)} m s.n.m.`],
       ["Densidad poblacional (D)", fmtNum(sel.density_score, 1), "INEC Censo 2022 (escala logarítmica)"],
       ["Exposición combinada (E)", fmtNum(sel.exposure_score, 1), "0.55L + 0.45D"],
-      ["Índice final (R)", fmtNum(sel.risk, 1), `0.55H + 0.45√(H·E) — Nivel ${sel.level.toUpperCase()}`]
+      ["Índice final (R)", fmtNum(sel.risk, 1), `0.55H + 0.45·sqrt(H·E) — Nivel ${sel.level.toUpperCase()}`]
     ],
-    theme: "striped", headStyles: { fillColor: [30, 41, 59] }, styles: { fontSize: 8.5, cellPadding: 4.5 }
+    theme: "striped", headStyles: { fillColor: [30, 41, 59] }, styles: { fontSize: 8.4, cellPadding: 4.4 }
   });
-  p2y = doc.lastAutoTable.finalY + 24;
+  p2y = doc.lastAutoTable.finalY + 22;
 
   doc.setTextColor(71, 85, 105);
-  doc.setFontSize(8.6);
-  const footNotice = doc.splitTextToSize(
-    `Aviso importante: ${disclaimer}. NO simula inundaciones, deslizamientos ni caudales y NO reemplaza los avisos oficiales de INAMHI (${inamhiUrl}), SNGR, ERFEN ni ECU 911.`,
-    540
-  );
+  doc.setFontSize(8.4);
+  const footText = mode === "event"
+    ? `ANÁLISIS HISTÓRICO (NO ES AVISO VIGENTE): El Niño ${period}${winLabel ? ` (${winLabel})` : ""} · ${model}. ${disclaimer}. NO simula inundaciones, deslizamientos ni caudales y NO reemplaza los avisos oficiales de INAMHI (${inamhiUrl}), SNGR, ERFEN ni ECU 911.`
+    : `Aviso importante: ${disclaimer}. NO simula inundaciones, deslizamientos ni caudales y NO reemplaza los avisos oficiales de INAMHI (${inamhiUrl}), SNGR, ERFEN ni ECU 911.`;
+  const footNotice = doc.splitTextToSize(footText, 540);
   doc.text(footNotice, 36, p2y);
-  p2y += footNotice.length * 10.8 + 10;
+  p2y += footNotice.length * 10.6 + 10;
   doc.text(`Actualizado automáticamente: ${SITE.meta.schedule_label} · Última corrida: ${SITE.meta.generated_at_utc}`, 36, p2y);
   p2y += 14;
-  doc.text(`Sitio en vivo: ${SITE.meta.pages_url}?canton=${sel.pcode}&perfil=${ACTIVE_PROFILE}`, 36, p2y);
+  const linkLines = doc.splitTextToSize(`Enlace al escenario exacto: ${shareUrl}`, 540);
+  doc.text(linkLines, 36, p2y);
 
   const safe = normText(sel.canton).replace(/[^a-z0-9]+/g, "_");
-  doc.save(`guia_alerta_nino_${safe}.pdf`);
+  const filename = mode === "event"
+    ? `analisis_historico_el_nino_${period}_${safe}.pdf`
+    : `guia_alerta_nino_${safe}.pdf`;
+  doc.save(filename);
 }
 
 function renderEnso() {

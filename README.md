@@ -25,7 +25,7 @@
 
 Cualquier familia, agricultor, docente o junta parroquial puede usarla en menos de 30 segundos sin conocimientos técnicos:
 
-- **Buscador de cantón sin tildes y detección GPS local:** el botón *"Usar mi ubicación"* cruza tus coordenadas en el navegador contra los `224` polígonos territoriales de la cartografía base abierta (`221` cantones + `3` zonas no delimitadas; sin enviar tu ubicación a ningún servidor). También incluye accesos rápidos y enlaces compartibles (`?canton=...&perfil=...`).
+- **Buscador de cantón sin tildes y detección GPS local:** el botón *"Usar mi ubicación"* cruza tus coordenadas en el navegador contra los `224` polígonos territoriales de la cartografía base abierta (`221` cantones + `3` zonas no delimitadas; sin enviar tu ubicación a ningún servidor). También incluye accesos rápidos y enlaces compartibles que reconstruyen el contexto exacto (`?canton=...&perfil=...&modo=operational&horizonte=...&modelo=...` o `?canton=...&perfil=...&modo=event&evento=...&modelo=...`), manteniendo compatibilidad con enlaces antiguos (`?canton=...&perfil=...`) y valores predeterminados seguros ante parámetros inválidos.
 - **Semáforo visual de 4 niveles (Verde / Amarillo / Naranja / Rojo) en lenguaje simple:** explica por qué tu cantón está en alerta y si el riesgo principal es **inundación** (zonas bajas `< 300 m`) o **quebradas/deslizamientos** (zonas altas `≥ 300 m`).
 - **Calendario visual de lluvia a 6 meses:** muestra cuánto lloverá frente a lo normal mes a mes (`Ene 2027`, `Feb 2027`, etc.).
 - **Checklists interactivos por perfil (guardados en tu navegador):** listas prácticas adaptadas al nivel de alerta y terreno para **Hogar y Familia**, **Agricultura y Ganadería**, **Municipio / GAD / Barrio** y **Escuela y Movilidad**, con barra de progreso persistida en `localStorage`.
@@ -143,7 +143,7 @@ uv run pytest tests/ --cov=src/alerta_nino_ec --cov-report=term-missing --cov-fa
 
 ### Social Impact: From Climate Models to Everyday Action
 
-- **Local GPS canton detection & accent-insensitive search:** client-side ray-casting against `224` polygons (`221` cantons from the 2022 base cartography + `3` ZND; zero coordinates ever leave the user's browser), quick city chips, and shareable deep links (`?canton=...&perfil=...`).
+- **Local GPS canton detection & accent-insensitive search:** client-side ray-casting against `224` polygons (`221` cantons from the 2022 base cartography + `3` ZND; zero coordinates ever leave the user's browser), quick city chips, and shareable deep links encoding exact query state (`?canton=...&perfil=...&modo=operational&horizonte=...&modelo=...` or `?canton=...&perfil=...&modo=event&evento=...&modelo=...`), with legacy `?canton=...&perfil=...` compatibility and safe fallback defaults.
 - **4-tier visual semaphore (`Verde` / `Amarillo` / `Naranja` / `Rojo`):** explains risk in plain Spanish tailored to terrain (`< 300 m` flooding vs `≥ 300 m` landslides/ravines).
 - **6-month visual rainfall calendar** comparing expected monthly precipitation vs climatology.
 - **Interactive action checklists (`localStorage`):** practical steps for **Households**, **Agriculture & Livestock**, **Municipalities / Neighborhoods (GAD)**, and **Schools & Mobility**.
