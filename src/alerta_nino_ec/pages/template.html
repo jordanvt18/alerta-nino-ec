@@ -318,12 +318,12 @@
 
   <div class="disclaimer">
     <div class="container">
-      <strong>Importante:</strong> Esta guía comunitaria se genera con datos científicos abiertos para ayudar a prevenir daños. En emergencias reales, sigue siempre las alertas oficiales de <strong>ECU 911</strong>, <strong>SNGR</strong>, <strong>INAMHI</strong> y <strong>ERFEN</strong>.
+      <strong>Importante:</strong> Este índice cantonal orienta la prevención con datos abiertos; <strong>no simula inundaciones, deslizamientos ni caudales</strong> y no reemplaza las alertas oficiales de <strong>ECU 911</strong>, <strong>SNGR</strong>, <strong>INAMHI</strong> y <strong>ERFEN</strong>.
     </div>
   </div>
 
   <div class="container">
-    <div id="loading">Cargando pronósticos, mapas y planes de acción para los 224 cantones de Ecuador…</div>
+    <div id="loading">Cargando pronósticos, mapas y planes de acción para 224 unidades territoriales de Ecuador (221 cantones base 2022 + 3 ZND)…</div>
     <main id="app" style="display:none;">
 
       <!-- NATIONAL STATUS + CITIZEN FINDER HERO -->
@@ -633,9 +633,10 @@
         <div class="card">
           <h2>⚠️ Limitaciones y Alcance Científico</h2>
           <ul style="margin:0;padding-left:1.2rem;font-size:0.85rem;color:#334155;">
-            <li><strong>No sustituye alertas oficiales:</strong> La emisión de alertas y evacuaciones corresponde exclusivamente a <strong>SNGR</strong>, <strong>INAMHI</strong> y el <strong>Comité Nacional ERFEN</strong>.</li>
-            <li><strong>Diversidad ENSO:</strong> La habilidad es alta en la Costa ante eventos canónicos del Pacífico oriental (<strong>1997-98</strong>: Ensemble +45.7% MAE skill, <code>r=0.700</code>), pero los modelos sobreestiman lluvia en eventos secos del Pacífico central como <strong>2015-16</strong>.</li>
-            <li><strong>Sin modelado hidrodinámico:</strong> El índice compuesto combina anomalía de lluvia, elevación (DEM) y densidad poblacional; no simula caudales fluviales, mareas de sicigia ni infraestructura de drenaje.</li>
+            <li><strong>No sustituye alertas oficiales:</strong> La emisión de alertas y evacuaciones corresponde exclusivamente a <strong>SNGR</strong>, <strong>INAMHI</strong>, el <strong>Comité Nacional ERFEN</strong> y el <strong>ECU 911</strong>.</li>
+            <li><strong>Diversidad ENSO:</strong> <span id="lim-enso-metrics">La habilidad del ensamble es positiva en las cuatro regiones (+6.3% MAE skill nacional y +46.1% en la Costa durante el evento canónico <strong>1997-98</strong>, <code>r=0.701</code>), aunque los modelos sobreestiman lluvia en eventos secos del Pacífico central como <strong>2015-16</strong>.</span></li>
+            <li><strong>Índice orientativo, no simulación física:</strong> El índice cantonal combina anomalía de lluvia, elevación (DEM) y densidad poblacional para orientar la prevención; <strong>no simula inundaciones, deslizamientos ni caudales fluviales</strong>, mareas de sicigia ni infraestructura de drenaje.</li>
+            <li><strong>Cobertura cartográfica (221 cantones + 3 ZND):</strong> Ecuador cuenta actualmente con 222 cantones tras la creación de <strong>Sevilla Don Bosco</strong> (Morona Santiago, noviembre de 2024). Las capas abiertas empleadas (<strong>HDX COD-AB</strong> e <strong>INEC Censo 2022</strong>) cubren 221 cantones y 3 zonas no delimitadas (224 polígonos), donde dicho territorio permanece integrado en el cantón Morona.</li>
             <li><strong>Respaldo satelital:</strong> Ante bloqueos HTTP 403 en <code>datosabiertos.gob.ec</code>, el pipeline usa estaciones WMO/INAMHI vía NOAA NCEI GHCN-Daily y <strong>CHIRPS v2</strong> (WFP/HDX).</li>
           </ul>
         </div>
@@ -1264,7 +1265,7 @@ function downloadCantonPdf() {
 
   doc.setTextColor(71, 85, 105);
   doc.setFontSize(9);
-  doc.text("Aviso importante: Esta guía es una herramienta abierta de prevención comunitaria y NO reemplaza las alertas oficiales de SNGR, INAMHI ni ERFEN.", 36, doc.lastAutoTable.finalY + 28, { maxWidth: 540 });
+  doc.text("Aviso importante: Este índice cantonal orienta la prevención comunitaria; NO simula inundaciones, deslizamientos ni caudales y NO reemplaza las alertas oficiales de SNGR, INAMHI, ERFEN ni ECU 911.", 36, doc.lastAutoTable.finalY + 28, { maxWidth: 540 });
   doc.text(`Actualizado automáticamente: ${SITE.meta.schedule_label} · Última corrida: ${SITE.meta.generated_at_utc}`, 36, doc.lastAutoTable.finalY + 56);
   doc.text(`Sitio en vivo: ${SITE.meta.pages_url}`, 36, doc.lastAutoTable.finalY + 72);
 
@@ -1356,6 +1357,14 @@ function setupScienceTab() {
     `<strong>🤖 Automatización en GitHub Actions (sin servidores pagos):</strong> Este sistema ejecuta su actualización programada cada <strong>${m.schedule_label}</strong> (<code>cron: "0 12 * * 1,4"</code>) con el comando <code>alerta-nino update-live</code>, reentrena con los datos más recientes de NOAA CPC y CHIRPS v2, y vuelve a publicar esta página automáticamente.<br>` +
     `<a href="${m.actions_url}" target="_blank" rel="noopener">Ver historial del workflow programado ↗</a> · ` +
     `<a href="${m.ci_url}" target="_blank" rel="noopener">Ver todos los workflows (CI / Pages / Programado) ↗</a>`;
+
+  const limEl = document.getElementById("lim-enso-metrics");
+  const ovEns = (SITE.metrics.overall || []).find(r => r.model === "Ensemble (GB + TFT)");
+  const c97Ens = (SITE.metrics.costa_event || []).find(r => r.slice_value === "Costa 1997-98" && r.model === "Ensemble (GB + TFT)");
+  if (limEl && ovEns && c97Ens) {
+    limEl.innerHTML =
+      `La habilidad del ensamble es positiva en las cuatro regiones (<strong>${fmtSign(ovEns.skill_score_mae * 100, 1)}%</strong> MAE skill nacional y <strong>${fmtSign(c97Ens.skill_score_mae * 100, 1)}%</strong> en la Costa durante el evento canónico <strong>1997-98</strong>, <code>r=${fmtNum(c97Ens.pearson_r, 3)}</code>), aunque los modelos sobreestiman lluvia en eventos secos del Pacífico central como <strong>2015-16</strong>.`;
+  }
 
   const sel = document.getElementById("val-slice");
   const renderSlice = () => {

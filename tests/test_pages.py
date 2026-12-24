@@ -25,6 +25,8 @@ def test_build_github_pages_outputs_valid_bundle(tmp_path: Path) -> None:
     assert "ECU 911" in html
     assert "¿Cómo afecta El Niño a tu cantón?" in html
     assert 'rel="icon"' in html
+    assert "no simula inundaciones, deslizamientos ni caudales" in html
+    assert "Sevilla Don Bosco" in html
 
     data = json.loads((out_dir / "data" / "site_data.json").read_text(encoding="utf-8"))
     assert len(data["provinces"]) == 24

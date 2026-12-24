@@ -489,9 +489,10 @@ def generate_canton_pdf_report(
             "<b>Fuentes y limitaciones:</b> Índices ENSO NOAA CPC (ERSSTv6/v5); estaciones "
             "INAMHI/WMO (GHCN-Daily) y respaldo CHIRPS v2 (WFP/HDX, 1981–presente); límites HDX "
             "OCHA COD-AB (IGM/INEC); INEC Censo 2022 y DEM Copernicus/SRTM (Open-Meteo). "
-            "Esta herramienta abierta de apoyo ciudadano <b>NO reemplaza</b> las alertas oficiales "
-            "de <b>SNGR, INAMHI, ERFEN ni ECU 911</b>. Mayor habilidad en la Costa durante eventos "
-            "El Niño fuertes; no sustituye modelado hidrodinámico local.",
+            "Este índice cantonal orienta la prevención comunitaria; <b>NO simula inundaciones, "
+            "deslizamientos ni caudales</b> y <b>NO reemplaza</b> las alertas oficiales de "
+            "<b>SNGR, INAMHI, ERFEN ni ECU 911</b>. Mayor habilidad en la Costa durante eventos "
+            "El Niño canónicos fuertes.",
             footer_style,
         )
     )
