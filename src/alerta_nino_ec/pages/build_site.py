@@ -690,15 +690,34 @@ def _build_site_payload(paths: ProjectPaths) -> dict[str, Any]:
             str(row["target_label"]),
         ]
 
+    model_order = [
+        "Ensemble (GB + TFT)",
+        "Observado (CHIRPS v2)",
+        "Gradient Boosting",
+        "TFT-LSTM (PyTorch)",
+        "Persistencia",
+        "Climatología",
+    ]
+
+    def _model_order_key(name: str) -> tuple[int, str]:
+        return (model_order.index(name) if name in model_order else 99, name)
+
     risk_operational: dict[str, dict[str, dict[str, list[Any]]]] = {}
     for (model_name, period_key), grp in risk_op.groupby(["model", "period_key"]):
         m_dict = risk_operational.setdefault(str(model_name), {})
         m_dict[str(period_key)] = {str(r["pcode"]): _pack_risk_record(r) for _, r in grp.iterrows()}
+    risk_operational = {
+        k: risk_operational[k] for k in sorted(risk_operational, key=_model_order_key)
+    }
 
     risk_events: dict[str, dict[str, dict[str, list[Any]]]] = {}
     for (ev_name, model_name), grp in risk_ev.groupby(["period_key", "model"]):
         e_dict = risk_events.setdefault(str(ev_name), {})
         e_dict[str(model_name)] = {str(r["pcode"]): _pack_risk_record(r) for _, r in grp.iterrows()}
+    risk_events = {
+        ev: {k: models[k] for k in sorted(models, key=_model_order_key)}
+        for ev, models in risk_events.items()
+    }
 
     metrics_path = paths.reports / "event_validation_metrics.parquet"
     metrics_payload: dict[str, list[dict[str, Any]]] = {}

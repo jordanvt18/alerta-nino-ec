@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Alerta Niño EC · Consulta tu cantón y qué hacer</title>
   <meta name="description" content="Herramienta ciudadana gratuita para Ecuador: consulta el riesgo de lluvias por El Niño en tu cantón, plan de acción por perfil, calendario de 6 meses y reportes PDF." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c4a6e'/%3E%3Cpath d='M20 34a10 10 0 0 1 19.3-3.6A8 8 0 1 1 44 45H21a9 9 0 0 1-1-11z' fill='%23ffffff'/%3E%3Ccircle cx='24' cy='53' r='3' fill='%2338bdf8'/%3E%3Ccircle cx='34' cy='55' r='3' fill='%2338bdf8'/%3E%3Ccircle cx='44' cy='53' r='3' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -790,6 +791,25 @@ function setupTabs() {
   });
 }
 
+const MODEL_PRIORITY = [
+  "Ensemble (GB + TFT)",
+  "Observado (CHIRPS v2)",
+  "Gradient Boosting",
+  "TFT-LSTM (PyTorch)",
+  "Persistencia",
+  "Climatología",
+];
+
+function sortModels(keys) {
+  return [...keys].sort((a, b) => {
+    const ia = MODEL_PRIORITY.indexOf(a);
+    const ib = MODEL_PRIORITY.indexOf(b);
+    const ra = ia === -1 ? 99 : ia;
+    const rb = ib === -1 ? 99 : ib;
+    return ra !== rb ? ra - rb : a.localeCompare(b);
+  });
+}
+
 function populateModeSelectors() {
   const mode = document.getElementById("ctrl-mode").value;
   const selModel = document.getElementById("ctrl-model");
@@ -797,11 +817,16 @@ function populateModeSelectors() {
   selModel.innerHTML = "";
   selPeriod.innerHTML = "";
   if (mode === "operational") {
-    Object.keys(SITE.risk_operational).forEach(m => selModel.add(new Option(m, m)));
+    const models = sortModels(Object.keys(SITE.risk_operational));
+    models.forEach(m => selModel.add(new Option(m, m)));
     ["peak_1_3m","peak_1_6m","h=1","h=2","h=3","h=4","h=5","h=6"].forEach(k => selPeriod.add(new Option(PERIOD_LABELS[k], k)));
+    selModel.value = models.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (models[0] || "");
+    selPeriod.value = "peak_1_3m";
   } else {
     ["1997-98","2015-16","2023-24"].forEach(ev => selPeriod.add(new Option("El Niño " + ev, ev)));
-    Object.keys(SITE.risk_events[selPeriod.value] || {}).forEach(m => selModel.add(new Option(m, m)));
+    const models = sortModels(Object.keys(SITE.risk_events[selPeriod.value] || {}));
+    models.forEach(m => selModel.add(new Option(m, m)));
+    selModel.value = models.includes("Ensemble (GB + TFT)") ? "Ensemble (GB + TFT)" : (models[0] || "");
   }
 }
 

@@ -24,6 +24,7 @@ def test_build_github_pages_outputs_valid_bundle(tmp_path: Path) -> None:
     assert "GPS" in html
     assert "ECU 911" in html
     assert "¿Cómo afecta El Niño a tu cantón?" in html
+    assert 'rel="icon"' in html
 
     data = json.loads((out_dir / "data" / "site_data.json").read_text(encoding="utf-8"))
     assert len(data["provinces"]) == 24
@@ -35,6 +36,10 @@ def test_build_github_pages_outputs_valid_bundle(tmp_path: Path) -> None:
     assert all("fc_labels" in p and len(p["fc_labels"]) == 6 for p in data["provinces"].values())
     assert set(data["risk_events"].keys()) == {"1997-98", "2015-16", "2023-24"}
     assert "Ensemble (GB + TFT)" in data["risk_operational"]
+    assert next(iter(data["risk_operational"])) == "Ensemble (GB + TFT)"
+    assert all(
+        next(iter(ev_models)) == "Ensemble (GB + TFT)" for ev_models in data["risk_events"].values()
+    )
     assert data["benchmark"]["all_equivalent"] is True
     assert data["xval"]["stations_compared"] >= 10
     assert len(data["manifest"]) > 0
