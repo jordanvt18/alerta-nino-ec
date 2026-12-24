@@ -44,7 +44,7 @@
       "source_url": "https://raw.githubusercontent.com/jordanvt18/riesgo-sismico-ecuador/main/data/raw/censo2022_poblacion_canton.csv"
     },
     "chirps_subnat_raw": {
-      "downloaded_at_utc": "2026-12-24T02:40:59.782288+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:18.161669+00:00",
       "inamhi_ckan_probe": {
         "error": "Client error '403 Forbidden' for url 'https://www.datosabiertos.gob.ec/api/3/action/package_show?id=precipitacion-total-mensual'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
         "reachable": false
@@ -56,7 +56,7 @@
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv"
     },
     "enso_processed": {
-      "downloaded_at_utc": "2026-12-24T02:40:48.291340+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:07.550126+00:00",
       "end_date": "2026-11-01",
       "latest_oni": 2.73,
       "latest_roni": 2.15,
@@ -68,7 +68,7 @@
       "start_date": "1950-01-01"
     },
     "inamhi_ghcn_monthly": {
-      "downloaded_at_utc": "2026-12-24T02:40:57.615932+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:15.247987+00:00",
       "inamhi_ckan_probe": {
         "error": "Client error '403 Forbidden' for url 'https://www.datosabiertos.gob.ec/api/3/action/package_show?id=precipitacion-total-mensual'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
         "reachable": false
@@ -83,7 +83,7 @@
       "stations_with_prcp": 15
     },
     "noaa_ersst5_nino": {
-      "downloaded_at_utc": "2026-12-24T02:40:48.154848+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:07.365562+00:00",
       "local_path": "data/raw/noaa/ersst5.nino.mth.91-20.ascii",
       "provider": "NOAA CPC",
       "sha256": "bedcd0683c07f7ccb2ae358a90cb39d57413dcc8881027e0c30a1811f6d58012",
@@ -91,7 +91,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/ersst5.nino.mth.91-20.ascii"
     },
     "noaa_oni": {
-      "downloaded_at_utc": "2026-12-24T02:40:47.828883+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:06.941698+00:00",
       "local_path": "data/raw/noaa/oni.ascii.txt",
       "provider": "NOAA CPC",
       "sha256": "437ecb9a1775e8954a4cb88abbf52d6f436077b0e3799c637228d364768c14e8",
@@ -99,7 +99,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
     },
     "noaa_rel_mthsst": {
-      "downloaded_at_utc": "2026-12-24T02:40:48.236233+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:07.476106+00:00",
       "local_path": "data/raw/noaa/rel_mthsst9120.txt",
       "provider": "NOAA CPC",
       "sha256": "b799fa05e5d95f220ef30f8d816c7bb7f278a3e3b1b298606f3a7b29d2a5e676",
@@ -107,7 +107,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/rel_mthsst9120.txt"
     },
     "noaa_roni": {
-      "downloaded_at_utc": "2026-12-24T02:40:47.911290+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:07.048646+00:00",
       "local_path": "data/raw/noaa/RONI.ascii.txt",
       "provider": "NOAA CPC",
       "sha256": "76abd371c18128cdb89e3fd2111ab112d76b0272d0b02209d1afae39769de61c",
@@ -115,7 +115,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
     },
     "noaa_sstoi": {
-      "downloaded_at_utc": "2026-12-24T02:40:48.067681+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:07.255868+00:00",
       "local_path": "data/raw/noaa/sstoi.indices",
       "provider": "NOAA CPC",
       "sha256": "9e562a689c1ae1ca81553f571b81b6056cf0a4db3859a70537d22eaf2536ddbc",
@@ -124,26 +124,26 @@
     },
     "precip_cantonal_monthly": {
       "cantons": 219,
-      "downloaded_at_utc": "2026-12-24T02:40:59.815494+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:18.200514+00:00",
       "end_date": "2026-11-01",
       "local_path": "data/processed/precipitation_cantonal_monthly.parquet",
       "provider": "CHIRPS v2 via WFP/HDX",
       "rows": 120669,
-      "sha256": "5ddb63de15e32b4fb21e6a0dea8962c4d6d9408541651d449dcd7a1d35b4cbde",
-      "size_bytes": 940038,
+      "sha256": "b3cd6924b3fb85316d97c91beb97735cc04fa4dc6a0da31506711f12fafe80ca",
+      "size_bytes": 947731,
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv",
       "start_date": "1981-01-01"
     },
     "precip_provincial_monthly": {
-      "downloaded_at_utc": "2026-12-24T02:40:59.813521+00:00",
+      "downloaded_at_utc": "2026-12-24T18:16:18.197878+00:00",
       "end_date": "2026-11-01",
       "local_path": "data/processed/precipitation_provincial_monthly.parquet",
       "parquet_partitions": 1104,
       "provider": "CHIRPS v2 via WFP/HDX",
       "provinces": 24,
       "rows": 13224,
-      "sha256": "0b8bc3a07b7336f9b78c59d509c367262e3eb740515017164871d323991a540c",
-      "size_bytes": 148479,
+      "sha256": "b5ef819e2b2cf74f9da618eecf72a339079bd57c6007e1f6b58044418890dfc4",
+      "size_bytes": 147689,
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv",
       "start_date": "1981-01-01"
     },
@@ -161,5 +161,5 @@
     }
   },
   "schema_version": "1.0",
-  "updated_at_utc": "2026-12-24T02:40:59.815494+00:00"
+  "updated_at_utc": "2026-12-24T18:16:18.200514+00:00"
 }
