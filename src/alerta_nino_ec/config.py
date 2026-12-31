@@ -164,11 +164,35 @@ CHIRPS_V2_EOL_DATE = "2026-12-31"
 CHIRPS_V3_URLS: dict[str, str] = {
     "info": "https://www.chc.ucsb.edu/data/chirps3",
     "monthly_tifs": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/tifs/",
+    "monthly_latam_tifs": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/latam/tifs/",
+    "monthly_global_cogs": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/cogs/",
     "dekads_tifs": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/dekads/global/tifs/",
     "prelim": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/prelim/",
+    "prelim_monthly_global_tifs": (
+        "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/prelim/monthly/global/tifs/"
+    ),
+    "readme": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/README-CHIRPSv3.0.txt",
     "diagnostics": (
         "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/diagnostics/legates-willmott_corrections/"
     ),
+}
+CHIRPS_V3_PROVENANCE: dict[str, str] = {
+    "dataset_version": "chirps-v3.0",
+    "producer": "Climate Hazards Center (UCSB) / FEWS NET / USGS EROS",
+    "license": "Open scientific data (public access; cite Funk et al., 2015 & CHIRPS v3.0)",
+    "citation": (
+        "Funk, C. et al. (2015), Sci. Data 2:150066; "
+        "UCSB Climate Hazards Center, CHIRPS v3.0 (released 2025-01-01)."
+    ),
+    "crs": "EPSG:4326",
+    "resolution_deg": "0.05",
+    "units": "mm/month",
+    "nodata": "-9999.0",
+    "boundaries_provider": "HDX OCHA COD-AB (IGM/INEC)",
+    "boundaries_license": (
+        "Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO)"
+    ),
+    "boundaries_note": "No GADM polygons redistributed; PCODEs match INEC/OCHA COD-AB.",
 }
 FRESHNESS_THRESHOLDS_DAYS: dict[str, int] = {
     "enso": 45,

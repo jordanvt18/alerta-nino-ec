@@ -1,75 +1,77 @@
-# Plan de Migración Segura: CHIRPS v2 → CHIRPS v3.0
+# Plan y Resultado de Migración Segura: CHIRPS v2.0 → CHIRPS v3.0
 
-**Estado:** Preparación y validación paralela (SIN reemplazo operativo todavía) · **Fecha:** `2026-12-31`
+**Estado:** Validación real completada en *staging* (**`NO CUTOVER`**, producción intacta en CHIRPS v2.0) · **Fecha:** `2026-12-31`  
+**Rama:** `feature/chirps-v3-real-validation` · **Resumen científico:** [`reports/chirps_v3_validation_summary.md`](../reports/chirps_v3_validation_summary.md) · **Notebook CPU (I-GUIDE):** [`notebooks/05_chirps_v3_migration_iguide_benchmark.ipynb`](../notebooks/05_chirps_v3_migration_iguide_benchmark.ipynb)
 
----
-
-## 1. Contexto y Riesgo (Finalización de CHIRPS v2)
-
-El **Climate Hazards Center (UCSB CHC)** anunció oficialmente que **CHIRPS v2.0 finaliza tras diciembre de 2026**, recomendando migrar a **CHIRPS v3.0** (`https://www.chc.ucsb.edu/data/chirps3`).
-
-Actualmente, Alerta Niño EC consume el agregado subnacional decadal de WFP/HDX (`ecu-rainfall-subnat-full.csv`), etiquetado explícitamente en `data_manifest.json` (`schema_version: "1.1"`) como **`dataset_version: "chirps-v2.0"`**.
-
-### Diferencias científicas relevantes entre v2 y v3
-1. **Cobertura de estaciones (~2× pluviómetros / ~4× fuentes):** Mejora la resolución espacial local en los Andes y la Amazonía, pero puede alterar la varianza histórica ($\sigma_{p,m}$).
-2. **Corrección de subcaptación de Legates-Willmott:** CHIRPS v3 aplica factores de ajuste sistemáticos que tienden a incrementar los totales absolutos de precipitación (`mm/mes`) frente a v2.
-3. **Riesgo de cambio silencioso o congelamiento:** Si se reemplaza el insumo operativo sin reevaluar climatología (`fit_climatology()`), anomalías estandarizadas ($z$), sesgos regionales (`Costa`, `Sierra`, `Amazonía`, `Insular`) y métricas de backtest (`1997-98`, `2015-16`, `2023-24`), el escalado de `compute_hazard_score()` (`z / 1.45` y `anom / 140`) podría desplazarse artificialmente.
+> **Advertencia preventiva:** Los datos de precipitación mensual (`mm/mes`, cuadrícula `0.05°`) y los índices derivados orientan la prevención; **no** constituyen alertas oficiales ni pronostican inundaciones, deslizamientos, caudales o condiciones viales. En Ecuador prevalecen **INAMHI** (`https://servicios.inamhi.gob.ec/alertas/`), **SNGR** y **ECU 911**.
 
 ---
 
-## 2. Arquitectura Paralela Sin Reemplazo Operativo
+## 1. Contexto y Procedencia
 
-El módulo [`chirps_v3_migration.py`](../src/alerta_nino_ec/data/chirps_v3_migration.py) implementa validación paralela y monitoreo sin servicios en la nube, sin APIs pagas y sin credenciales adicionales:
+El **Climate Hazards Center (UCSB CHC)** finaliza la producción de **CHIRPS v2.0** tras diciembre de 2026 y recomienda migrar a **CHIRPS v3.0** (`https://www.chc.ucsb.edu/data/chirps3`).
 
-- **Snapshot inmutable v2:** `data/snapshots/chirps_v2_baseline/<tag>/` (ignorado en Git; verificado con SHA-256 compuesto antes y después de la copia; rechaza sobrescritura).
-- **Staging paralelo v3:** `data/staging/chirps_v3/` (separado de `data/processed/`).
-- **Descubrimiento público de archivos UCSB CHC:**
-  - Mensual global: `https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/tifs/`
-  - Decadal global: `https://data.chc.ucsb.edu/products/CHIRPS/v3.0/dekads/global/tifs/`
-  - Preliminar y diagnósticos Legates-Willmott: `.../prelim/` y `.../diagnostics/legates-willmott_corrections/`
-- **Comando CLI no destructivo:**
-  ```bash
-  # 1. Preservar o verificar snapshot base v2 (nunca modifica data/processed/)
-  uv run alerta-nino validate-chirps-v3 --snapshot-only --snapshot-tag pre_v3_baseline
+- **Lluvia operativa (`main` / `18b8a43`):** CSV decadal WFP/HDX etiquetado como `dataset_version: "chirps-v2.0"` en `data_manifest.json` (`schema_version: "1.1"`).
+- **Lluvia paralela en *staging*:** COG globales oficiales de UCSB CHC (`https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/cogs/`), recortados vía rangos HTTP (`1.23–1.24 MB/mes`, **3.41×–3.42×** más eficiente que los GeoTIFF LATAM completos y **bit a bit idéntico**, `max_abs_diff = 0.0`).
+- **Límites administrativos:** **HDX OCHA COD-AB (IGM/INEC)**, licencia **`CC BY-IGO`** (`221` cantones + `3` zonas no delimitadas = `224` polígonos). **No se redistribuyen polígonos GADM.**
+- **Fuentes adicionales abiertas:** NOAA CPC (`ONI`, `RONI`, `Niño 1+2`, `Niño 3.4`), NOAA NCEI GHCN-Daily (`EC*` / WMO-INAMHI) y factores de corrección Legates-Willmott `0.5°` de UCSB CHC.
 
-  # 2. Comparar serie v3 preparada en staging y evaluar las 8 puertas objetivas
-  uv run alerta-nino validate-chirps-v3 \
-    --v3-prov-parquet data/staging/chirps_v3/precipitation_provincial_monthly_v3.parquet \
-    --v3-cant-parquet data/staging/chirps_v3/precipitation_cantonal_monthly_v3.parquet \
-    --v3-metrics-parquet data/staging/chirps_v3/event_validation_metrics_v3.parquet \
-    --out-report reports/chirps_v3_migration_report.json
-  ```
+---
+
+## 2. Ejecución Real en *Staging* (`2026-12-31`, `551` meses)
+
+### Reproducibilidad (100% CPU, USD 0/mes)
+
+```bash
+# 1. Preservar o verificar snapshot inmutable v2 (no modifica data/processed/)
+uv run alerta-nino validate-chirps-v3 --snapshot-only --snapshot-tag pre_v3_baseline_18b8a43
+
+# 2. Prueba piloto (24 meses) con verificación COG vs LATAM y Legates-Willmott
+uv run alerta-nino ingest-chirps-v3 --source cog --pilot --max-workers 4 --snapshot-tag pre_v3_baseline_18b8a43
+
+# 3. Corrida completa (551 meses: 1981-01..2026-11, backtests CPU, preview privado y gates G1–G8)
+uv run alerta-nino ingest-chirps-v3 --source cog --max-workers 6 --snapshot-tag pre_v3_baseline_18b8a43 --device cpu --epochs 60
+```
+
+- **Volumen:** `551` meses completos (`1981-01-01`–`2026-11-01`, `2026-11` ya publicado como `final` el `2026-12-16T21:25:25Z`), `24/24` provincias (`13,224` filas), `224/224` cantones/ZND (`123,424` filas, `0` `NaN`), `1,104` particiones Parquet, `2,248` archivos en `data/staging/chirps_v3/` (`64.40 MB` en disco; `618.0 MiB` descargados en corrida completa + `24` aciertos de caché piloto).
+- **Verificación contra UCSB CHIRPS v2.0 GeoTIFF:** Nuestra agregación espacial `intersección × cos(lat)` reproduce el CSV operativo WFP/HDX v2 dentro de `<0.8%` en 4 meses de control (`1997-12`, `1998-04`, `2026-10`, `2026-11`), confirmando ausencia de sesgo de ETL.
 
 ---
 
 ## 3. Fases de Transición Controlada
 
-| Fase | Alcance | Estado |
-|---|---|---|
-| **Fase 0 — Congelación y Frescura** | Snapshot SHA-256 v2, `schema_version: "1.1"`, frescura por fuente (`meta.freshness`), alerta de EOL (`2026-12-31`) y etiquetado `prelim`. | ✅ Implementado en esta rama |
-| **Fase 1 — Ingesta Paralela v3** | Descarga en `data/staging/chirps_v3/` cuando WFP/HDX publique v3 o extracción zonal de GeoTIFFs UCSB CHC sin tocar `data/processed/`. | ⏳ Pendiente de feed v3 estable 2027 |
-| **Fase 2 — Comparación y Backtest** | Ejecutar `fit_climatology()`, auditoría regional de sesgos (`Costa`/`Sierra`/`Amazonía`/`Insular`), validación cruzada INAMHI/GHCN y reentrenamiento paralelo (`1997-98`, `2015-16`, `2023-24`). | ⏳ Herramienta lista (`validate-chirps-v3`) |
-| **Fase 3 — Cutover Manual por PR** | Solo si `ready_for_cutover == true` (cero bloqueos en `G1`–`G8`), abrir PR dedicado para activar CHIRPS v3, recalibrar umbrales y mantener etiqueta histórica v2/v3. | ⛔ Bloqueado hasta pasar `G1`–`G8` |
+| Fase | Alcance | Estado (`2026-12-31`) |
+| --- | --- | --- |
+| **Fase 0 — Congelación y Frescura** | Snapshot SHA-256 v2 (`ba92ffc0...06d96ce`), `schema_version: "1.1"`, frescura por fuente (`meta.freshness`), alerta EOL y etiquetado `prelim`. | ✅ Implementado y verificado |
+| **Fase 1 — Ingesta Paralela v3** | Ingesta real `551` meses desde UCSB COG en `data/staging/chirps_v3/`, caché incremental y paridad bit a bit con LATAM TIFF. | ✅ Ejecutado (`24/24` provs, `224/224` cantones) |
+| **Fase 2 — Comparación y Backtest** | Climatología sin fuga, sesgos regionales + Legates-Willmott, validación cruzada INAMHI/GHCN (`14` estaciones) y backtest *holdout* CPU (`1997-98`, `2015-16`, `2023-24`). | ✅ Ejecutado (`NO CUTOVER`: `G4`, `G5`, `G7` bloquean) |
+| **Fase 3 — Recalibración y Cutover Manual** | Solo después de estabilizar varianza, recalibrar TFT-LSTM/Amazonía/intervalos y aprobar `G1`–`G8` en un PR dedicado. | ⛔ Bloqueado (`ready_for_cutover = false`) |
 
 ---
 
-## 4. Criterios Objetivos de Transición (Puertas `G1`–`G8`)
+## 4. Resultado Real de las Compuertas *Fail-Closed* (`G1`–`G8`)
 
-| ID | Severidad | Criterio objetivo de aprobación | Propósito |
-|---|---|---|---|
-| `G1_SNAPSHOT_PRESERVED` | Bloqueante | Snapshot CHIRPS v2 verificado con SHA-256 válido | Rollback inmediato sin pérdida |
-| `G2_SPATIAL_TEMPORAL_COVERAGE` | Bloqueante | 24/24 provincias, inicio `<= 1981-01-01`, `0` meses solapados faltantes, valores finitos `>= 0` (y `>= 219` cantones si se provee) | Evitar truncamiento silencioso |
-| `G3_FRESHNESS_ACTIVE` | Bloqueante | `v3_freshness.status == "fresh"` (`<= 45` días desde fin de mes) | Confirmar continuidad operativa |
-| `G4_ANOMALY_AGREEMENT` | Bloqueante | Anomalía estandarizada `z`: nacional `r >= 0.85`, `Costa r >= 0.90`, `Sierra/Amazonía/Insular r >= 0.80`, `mae_z <= 0.45` | Coherencia ENSO independiente del sesgo absoluto |
-| `G5_CLIMATOLOGY_VARIANCE` | Bloqueante | `0.50 <= clim_std_v3 / clim_std_v2 <= 2.00` y sesgo regional medio `<= 60%` (advertencia `G5W` si `> 25%`) | Proteger escalado del índice `H` |
-| `G6_INAMHI_GAUGE_XVAL` | Bloqueante | `pooled_r_v3 >= pooled_r_v2 - 0.03` y `|bias_v3| <= |bias_v2| + 15.0 mm` | No regresión contra estaciones INAMHI/WMO |
-| `G7_BACKTEST_SKILL` | Bloqueante | Ensamble paralelo v3: MAE skill nacional `> 0` (`delta >= -0.02`), Costa `> 0` (`delta >= -0.03`), `Costa 1997-98 r >= 0.65`, hit rate `>= 0.78` | No regresión de pronóstico por eventos |
-| `G8_REPRODUCIBILITY` | Bloqueante | Verificación SHA-256 y esquema canónico en staging | Auditabilidad completa |
+| ID | Severidad | Resultado | Observado | Umbral |
+| --- | --- | --- | --- | --- |
+| `G1_SNAPSHOT_PRESERVED` | Bloqueante | **PASS** | `verified` (`ba92ffc0...06d96ce`) | SHA-256 verificado |
+| `G2_SPATIAL_TEMPORAL_COVERAGE` | Bloqueante | **PASS** | `provs=24, cantons=224, missing=0` | `provs=24, cantons>=219, missing=0, valid>=0` |
+| `G3_FRESHNESS_ACTIVE` | Bloqueante | **PASS** | `status=fresh, age=30 d` (`final`) | `status=fresh` |
+| `G4_ANOMALY_AGREEMENT` | Bloqueante | **FAIL** | `nat_r=0.7939, costa_r=0.8400, mae_z=0.5282` | `nat>=0.85, costa>=0.90, reg>=0.80, mae_z<=0.45` |
+| `G5_CLIMATOLOGY_VARIANCE` | Bloqueante | **FAIL** | `std=[0.628, 47.837], max_reg_pct=327.37%` | `std in [0.50, 2.00], max_reg_pct<=60%` |
+| `G5W_REGIONAL_MEAN_BIAS` | Advertencia | **WARN** | `max_reg_pct=327.37%` (Insular `EC20`) | `<=25%` |
+| `G6_INAMHI_GAUGE_XVAL` | Bloqueante | **PASS** | `v3_r=0.779 (v2=0.784), bias=-10.2 (v2=-47.3)` | `r >= v2-0.03, |bias| <= |v2|+15mm` |
+| `G7_BACKTEST_SKILL` | Bloqueante | **FAIL** | `ov_skill=0.102 (+0.038), costa_skill=0.134 (+0.050), c97_r=0.547, hit=0.768` | `ov>0 (d>=-0.02), costa>0 (d>=-0.03), c97_r>=0.65, hit>=0.78` |
+| `G8_REPRODUCIBILITY` | Bloqueante | **PASS** | `verified` (SHA-256 + esquema en *staging*) | `verified` |
+
+> **Nota sobre snapshot local:** Los 4 Parquet procesados versionados coinciden con `18b8a43`; el CSV crudo ignorado por git presente en el runner local (`79baef7b...`, 28 dic) difiere del CSV descargado por CI en `18b8a43` (`88d02a20...`, 31 dic), documentado transparentemente en [`reports/chirps_v3_validation_summary.md`](../reports/chirps_v3_validation_summary.md).
 
 ---
 
-## 5. Plan de Despliegue y Rollback
+## 5. Requisitos antes de un Futuro Cutover y Rollback
 
-- **Si un PR de cutover v3 falla en producción:** revertir el PR en `main` y restaurar los artefactos verificados desde `data/snapshots/chirps_v2_baseline/pre_v3_baseline/` tras verificar su SHA-256 con `validate-chirps-v3 --snapshot-only`.
-- **Si CHIRPS v2 deja de actualizarse antes de completar v3:** el sitio **no oculta** el retraso; `meta.freshness` marca `chirps: stale` y la UI/PDF muestran la etiqueta visible **`Datos atrasados`**.
-- **Costo estimado:** **\$0/mes** (GitHub público, GitHub Actions runner gratuito, HTTP público UCSB CHC y HDX).
+1. **Estabilización de varianza (`log1p` / cuantiles)** y **entrenamiento regionalizado o pérdida Huber** en TFT-LSTM para corregir la caída en Costa `1997-98` (`r: 0.699 → 0.547`) y Amazonía (`r: +0.283 → -0.064`).
+2. **Intervalos conformes por región/horizonte** para elevar la cobertura empírica en Costa (`57.2%` actual vs `90%` nominal).
+3. **Revisión científica documentada de `G4`/`G5`**, considerando que CHIRPS v2.0 subestimaba severamente Galápagos (`EC20`: `84.1 → 356.2 mm/año`) y Santa Elena en El Niño (`1997-12`: `11.5 → 378.6 mm`).
+4. **Validación insular adicional** con pluviómetros locales de Galápagos (GHCN-Daily solo aporta `n = 2` meses).
+5. **Rollback / contingencia:** Si en producción CHIRPS v2 deja de actualizarse antes de aprobar el cutover, `meta.freshness` marcará `chirps: stale` y la UI/PDF mostrarán `Datos atrasados` sin ocultar la brecha. Cualquier PR futuro de cutover se revierte restaurando `data/snapshots/chirps_v2_baseline/pre_v3_baseline_18b8a43/`.
+6. **Costo estimado:** **USD 0/mes** (GitHub Actions runner gratuito, HTTP público UCSB CHC y HDX, ejecución 100% CPU).

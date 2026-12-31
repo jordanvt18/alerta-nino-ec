@@ -234,3 +234,28 @@ def test_cli_validate_chirps_v3_non_destructive(tmp_path: Path, monkeypatch: Any
     assert cli.main(["validate-chirps-v3", "--snapshot-only", "--snapshot-tag", "t1"]) == 0
     assert paths.precip_provincial_parquet.read_bytes() == before_bytes
     assert (paths.chirps_v2_snapshot_dir / "t1" / "snapshot_manifest.json").exists()
+
+
+def test_cli_ingest_chirps_v3_parser() -> None:
+    parser = cli.build_parser()
+    args = parser.parse_args(
+        [
+            "ingest-chirps-v3",
+            "--source",
+            "cog",
+            "--pilot",
+            "--max-workers",
+            "4",
+            "--no-verify-parity",
+            "--skip-backtest",
+            "--snapshot-tag",
+            "pre_v3_baseline_18b8a43",
+        ]
+    )
+    assert args.command == "ingest-chirps-v3"
+    assert args.source == "cog"
+    assert args.pilot is True
+    assert args.max_workers == 4
+    assert args.no_verify_parity is True
+    assert args.skip_backtest is True
+    assert args.snapshot_tag == "pre_v3_baseline_18b8a43"
