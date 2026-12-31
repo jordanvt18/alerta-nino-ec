@@ -436,12 +436,25 @@ def fetch_and_process_precipitation(
     xval_path = paths.reports / "inamhi_vs_chirps_validation.json"
     xval_path.write_text(json.dumps(xval, indent=2, ensure_ascii=False), encoding="utf-8")
 
+    prov_max_dt = prov_df["date"].max()
+    prov_is_prelim = bool(
+        (prov_df.loc[prov_df["date"] == prov_max_dt, "version"] == "prelim").any()
+    )
+    cant_max_dt = cant_df["date"].max()
+    cant_is_prelim = bool(
+        (cant_df.loc[cant_df["date"] == cant_max_dt, "version"] == "prelim").any()
+    )
+
     update_manifest(
         "chirps_subnat_raw",
         CHIRPS_HDX_URL,
         chirps_csv,
         {"provider": "CHIRPS v2 via WFP/HDX", "inamhi_ckan_probe": inamhi_status},
         paths.manifest_file,
+        dataset_version="chirps-v2.0",
+        source_product="CHIRPS-v2.0-WFP-HDX-dekadal",
+        observation_end_date=prov_max_dt.strftime("%Y-%m-%d"),
+        is_preliminary=prov_is_prelim,
     )
     update_manifest(
         "precip_provincial_monthly",
@@ -452,10 +465,14 @@ def fetch_and_process_precipitation(
             "provinces": int(prov_df["station_id"].nunique()),
             "rows": int(len(prov_df)),
             "start_date": prov_df["date"].min().strftime("%Y-%m-%d"),
-            "end_date": prov_df["date"].max().strftime("%Y-%m-%d"),
+            "end_date": prov_max_dt.strftime("%Y-%m-%d"),
             "parquet_partitions": n_prov_parts,
         },
         paths.manifest_file,
+        dataset_version="chirps-v2.0",
+        source_product="CHIRPS-v2.0-WFP-HDX-dekadal",
+        observation_end_date=prov_max_dt.strftime("%Y-%m-%d"),
+        is_preliminary=prov_is_prelim,
     )
     update_manifest(
         "precip_cantonal_monthly",
@@ -466,9 +483,13 @@ def fetch_and_process_precipitation(
             "cantons": int(cant_df["station_id"].nunique()),
             "rows": int(len(cant_df)),
             "start_date": cant_df["date"].min().strftime("%Y-%m-%d"),
-            "end_date": cant_df["date"].max().strftime("%Y-%m-%d"),
+            "end_date": cant_max_dt.strftime("%Y-%m-%d"),
         },
         paths.manifest_file,
+        dataset_version="chirps-v2.0",
+        source_product="CHIRPS-v2.0-WFP-HDX-dekadal",
+        observation_end_date=cant_max_dt.strftime("%Y-%m-%d"),
+        is_preliminary=cant_is_prelim,
     )
 
     logger.info(

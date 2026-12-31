@@ -25,12 +25,11 @@
 
 Cualquier familia, agricultor, docente o junta parroquial puede usarla en menos de 30 segundos sin conocimientos técnicos:
 
-- **Buscador de cantón sin tildes y detección GPS local:** el botón *"Usar mi ubicación"* cruza tus coordenadas en el navegador contra los `224` polígonos territoriales de la cartografía base abierta (`221` cantones + `3` zonas no delimitadas; sin enviar tu ubicación a ningún servidor). También incluye accesos rápidos y enlaces compartibles que reconstruyen el contexto exacto (`?canton=...&perfil=...&modo=operational&horizonte=...&modelo=...` o `?canton=...&perfil=...&modo=event&evento=...&modelo=...`), manteniendo compatibilidad con enlaces antiguos (`?canton=...&perfil=...`) y valores predeterminados seguros ante parámetros inválidos.
-- **Semáforo visual de 4 niveles (Verde / Amarillo / Naranja / Rojo) en lenguaje simple:** explica por qué tu cantón está en alerta y si el riesgo principal es **inundación** (zonas bajas `< 300 m`) o **quebradas/deslizamientos** (zonas altas `≥ 300 m`).
-- **Calendario visual de lluvia a 6 meses:** muestra cuánto lloverá frente a lo normal mes a mes (`Ene 2027`, `Feb 2027`, etc.).
-- **Checklists interactivos por perfil (guardados en tu navegador):** listas prácticas adaptadas al nivel de alerta y terreno para **Hogar y Familia**, **Agricultura y Ganadería**, **Municipio / GAD / Barrio** y **Escuela y Movilidad**, con barra de progreso persistida en `localStorage`.
-- **Compartir y actuar rápido:** botón directo para **enviar el resumen por WhatsApp**, copiar el texto o descargar una **guía PDF ciudadana de 2 páginas** específica de tu cantón.
-- **Directorio oficial de emergencia en Ecuador:** enlaces y líneas directas a **ECU 911**, **SNGR**, **INAMHI**, **ERFEN / INOCAR** y **MAG**.
+- **Panel de acción ciudadana (*¿qué hago hoy, esta semana y ante una emergencia?*):** al elegir cantón (incluidos alias como **Pechiche** o **Chanduy** con aviso de escala cantonal), perfil (**Hogar**, **Agricultura**, **GAD**, **Escuela**), etapa (**Preparación**, **Evento observado**, **Recuperación**) y entorno (**Urbano/Rural**), muestra primero **3 acciones prioritarias**, ventanas temporales, **Qué evitar**, señales observables para llamar al **ECU 911** (`tel:911`), checklist local compartible y estado explícito **`Sin información oficial verificada`** mientras no exista feed gubernamental en vivo.
+- **Accesibilidad y Vista rápida (bajo consumo):** diseñado mobile-first (`360/390 px`), codificación no dependiente solo del color, objetivos táctiles `≥ 44 px`, navegación por teclado y modo `?vista=rapida` que evita descargar Leaflet/Plotly/jsPDF hasta que el usuario los solicite.
+- **Compartir y actuar rápido:** WhatsApp, resumen copiado, lista local, enlace exacto reproducible (`?canton=...&perfil=...&modo=...`) y **guía PDF de 2 páginas** por cantón con acciones y fuentes verificadas (`2026-12-31`).
+- **Directorio oficial de emergencia en Ecuador:** acceso directo a **ECU 911**, **SNGR**, **INAMHI** (pronósticos 24–72 h), **ERFEN / INOCAR**, **MAG** y **Ministerio de Educación**.
+- **Transición segura CHIRPS v2 → v3.0:** CHIRPS v2 finaliza tras diciembre de 2026; los datos operativos actuales conservan v2 con snapshot SHA-256 y validación paralela documentada en [`docs/CHIRPS_V3_MIGRATION_PLAN.md`](docs/CHIRPS_V3_MIGRATION_PLAN.md).
 
 ### Base Técnica y Fuentes Abiertas
 

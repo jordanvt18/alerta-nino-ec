@@ -28,7 +28,7 @@ function loadProfilesFromPython() {
       "run",
       "python",
       "-c",
-      "import json; from alerta_nino_ec.pages.build_site import ACTION_PROFILES, EMERGENCY_CONTACTS; print(json.dumps({'action_profiles': ACTION_PROFILES, 'emergency_contacts': EMERGENCY_CONTACTS}, ensure_ascii=False))",
+      "import json; from alerta_nino_ec.pages.build_site import ACTION_PROFILES, EMERGENCY_CONTACTS, ACTION_GUIDE_V2, OFFICIAL_SOURCES, OFFICIAL_ALERTS_STATUS, LOCALITY_ALIASES, EXTENDED_SAFETY_DISCLAIMER, LAST_PROTOCOL_VERIFIED_DATE; print(json.dumps({'action_profiles': ACTION_PROFILES, 'emergency_contacts': EMERGENCY_CONTACTS, 'action_guide_v2': ACTION_GUIDE_V2, 'official_sources': OFFICIAL_SOURCES, 'official_alerts': OFFICIAL_ALERTS_STATUS, 'locality_aliases': LOCALITY_ALIASES, 'extended_disclaimer': EXTENDED_SAFETY_DISCLAIMER, 'last_protocol_verified_date': LAST_PROTOCOL_VERIFIED_DATE}, ensure_ascii=False))",
     ],
     { cwd: REPO_ROOT, encoding: "utf8" },
   );
@@ -112,8 +112,22 @@ function buildBacktestEvent(startYear, startMonth, peakObs, peakEns) {
   return { "1": { dates, obs, ens, gb, tft, pers } };
 }
 
-function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true } = {}) {
-  const { action_profiles, emergency_contacts } = loadProfilesFromPython();
+function buildSiteFixture({
+  includeHistoricalEnso = true,
+  includeBacktest = true,
+  staleFreshness = false,
+  missingDates = false,
+} = {}) {
+  const {
+    action_profiles,
+    emergency_contacts,
+    action_guide_v2,
+    official_sources,
+    official_alerts,
+    locality_aliases,
+    extended_disclaimer,
+    last_protocol_verified_date,
+  } = loadProfilesFromPython();
   const makeBt = (obsPeak, ensPeak) =>
     includeBacktest
       ? {
@@ -128,16 +142,63 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
       pages_url: "https://jordanvt18.github.io/alerta-nino-ec/",
       schedule_label: "Lunes y Jueves · 07:00 hora Ecuador (12:00 UTC)",
       generated_at_utc: "2026-12-24 03:16 UTC",
-      origin_date: "2026-11-01",
-      latest_enso_date: "2026-10",
-      latest_enso_label: "Oct 2026",
+      origin_date: missingDates ? null : "2026-11-01",
+      latest_enso_date: missingDates ? null : "2026-10",
+      latest_enso_label: missingDates ? "Sin datos" : "Oct 2026",
       latest_oni: 2.73,
       latest_roni: 2.15,
       latest_nino12: 5.68,
       disclaimer: EXPECTED_DISCLAIMER,
+      extended_disclaimer,
+      last_protocol_verified_date,
       inamhi_alerts_url: EXPECTED_INAMHI_URL,
+      dates: {
+        enso_observation_date: missingDates ? null : "2026-10-01",
+        enso_observation_label: missingDates ? null : "Oct 2026",
+        enso_nino12_observation_date: missingDates ? null : "2026-11-01",
+        chirps_observation_date: missingDates ? null : "2026-11-01",
+        chirps_observation_label: missingDates ? null : "Nov 2026",
+        chirps_is_preliminary: true,
+        chirps_dataset_version: "chirps-v2.0",
+        forecast_origin_date: missingDates ? null : "2026-11-01",
+        forecast_origin_label: missingDates ? null : "Nov 2026",
+        generated_at_utc: missingDates ? null : "2026-12-24 03:16 UTC",
+        official_alerts_checked_at_utc: null,
+        validity_window: {
+          start_date: "2026-12-01",
+          end_date: "2027-05-01",
+          label: "Dic 2026 – May 2027",
+          peak_1_3m_label: "Dic 2026 – Feb 2027",
+        },
+        forecast_window_labels: {
+          peak_1_3m: "Dic 2026 – Feb 2027",
+          peak_1_6m: "Dic 2026 – May 2027",
+          "h=1": "Dic 2026",
+          "h=2": "Ene 2027",
+          "h=3": "Feb 2027",
+        },
+      },
+      freshness: {
+        overall_status: staleFreshness ? "stale" : "fresh",
+        chirps_v2_eol_date: "2026-12-31",
+        days_to_chirps_v2_eol: 7,
+        eol_warning_active: true,
+        stale_feeds: staleFreshness ? ["enso", "chirps"] : [],
+        missing_feeds: missingDates ? ["enso", "chirps", "official_alerts"] : ["official_alerts"],
+        feeds: {
+          enso: { status: missingDates ? "missing" : (staleFreshness ? "stale" : "fresh"), observation_date: missingDates ? null : "2026-10-01", age_days: staleFreshness ? 90 : 24, threshold_days: 45 },
+          chirps: { status: missingDates ? "missing" : (staleFreshness ? "stale" : "fresh"), observation_date: missingDates ? null : "2026-11-01", age_days: staleFreshness ? 80 : 24, threshold_days: 45, is_preliminary: true },
+          forecast_origin: { status: missingDates ? "missing" : (staleFreshness ? "stale" : "fresh"), observation_date: missingDates ? null : "2026-11-01", age_days: staleFreshness ? 80 : 24, threshold_days: 45 },
+          site_generation: { status: staleFreshness ? "stale" : "fresh", observation_date: "2026-12-24T03:16:00+00:00", age_days: staleFreshness ? 20 : 0, threshold_days: 5 },
+          official_alerts: { status: "missing", observation_date: null, age_days: null, threshold_days: 1 },
+        },
+      },
+      official_alerts,
     },
     action_profiles,
+    action_guide_v2,
+    official_sources,
+    locality_aliases,
     emergency_contacts,
     enso: buildEnsoSeriesFixture(includeHistoricalEnso),
     provinces: {
@@ -167,6 +228,45 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
         fc_pers: [15, 35, 30, 25, 12, 8],
         backtest: makeBt(828.1, 451.7),
       },
+      EC01: {
+        pcode: "EC01",
+        provincia: "Azuay",
+        region: "Sierra",
+        fc_dates: ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"],
+        fc_labels: ["Dic 2026", "Ene 2027", "Feb 2027", "Mar 2027", "Abr 2027", "May 2027"],
+        fc_clim: [90, 120, 146, 150, 130, 80],
+        fc_ens: [25, 45, 62, 50, 20, 10],
+        fc_gb: [20, 40, 58, 46, 18, 8],
+        fc_tft: [30, 50, 66, 54, 22, 12],
+        fc_pers: [5, 10, 12, 8, 5, 2],
+        backtest: makeBt(190.0, 90.0),
+      },
+      EC15: {
+        pcode: "EC15",
+        provincia: "Napo",
+        region: "Amazonía",
+        fc_dates: ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"],
+        fc_labels: ["Dic 2026", "Ene 2027", "Feb 2027", "Mar 2027", "Abr 2027", "May 2027"],
+        fc_clim: [220, 254, 240, 260, 280, 250],
+        fc_ens: [-5, -5, 2, -2, 0, -4],
+        fc_gb: [-4, -4, 1, -1, 0, -3],
+        fc_tft: [-6, -6, 3, -3, 0, -5],
+        fc_pers: [0, 0, 0, 0, 0, 0],
+        backtest: makeBt(110.0, 20.0),
+      },
+      EC22: {
+        pcode: "EC22",
+        provincia: "Orellana",
+        region: "Amazonía",
+        fc_dates: ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"],
+        fc_labels: ["Dic 2026", "Ene 2027", "Feb 2027", "Mar 2027", "Abr 2027", "May 2027"],
+        fc_clim: [200, 224, 215, 235, 245, 220],
+        fc_ens: [-4, -4, 0, -2, 1, -3],
+        fc_gb: [-3, -3, 0, -1, 1, -2],
+        fc_tft: [-5, -5, 0, -3, 1, -4],
+        fc_pers: [0, 0, 0, 0, 0, 0],
+        backtest: makeBt(95.0, 15.0),
+      },
     },
     cantons: {
       EC0901: {
@@ -176,11 +276,15 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
         provincia: "Guayas",
         region: "Costa",
         population_2022: 2746403,
+        pop_density_hab_km2: 626.5,
         elevation_mean_m: 19,
         exposure_score: 84.1,
         density_score: 72.0,
         lowland_score: 94.0,
         canton_wet_ratio: 1.0,
+        is_znd: false,
+        default_exposicion: "zona_baja",
+        default_entorno: "urbano",
       },
       EC2401: {
         pcode: "EC2401",
@@ -189,11 +293,15 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
         provincia: "Santa Elena",
         region: "Costa",
         population_2022: 186687,
+        pop_density_hab_km2: 51.6,
         elevation_mean_m: 87,
         exposure_score: 71.8,
         density_score: 52.0,
         lowland_score: 88.0,
         canton_wet_ratio: 1.0,
+        is_znd: false,
+        default_exposicion: "zona_baja",
+        default_entorno: "rural",
       },
       EC0907: {
         pcode: "EC0907",
@@ -202,11 +310,66 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
         provincia: "Guayas",
         region: "Costa",
         population_2022: 303910,
+        pop_density_hab_km2: 935.0,
         elevation_mean_m: 3,
         exposure_score: 88.1,
         density_score: 76.0,
         lowland_score: 98.0,
         canton_wet_ratio: 1.0,
+        is_znd: false,
+        default_exposicion: "zona_baja",
+        default_entorno: "urbano",
+      },
+      EC0101: {
+        pcode: "EC0101",
+        canton: "Cuenca",
+        prov_pcode: "EC01",
+        provincia: "Azuay",
+        region: "Sierra",
+        population_2022: 596101,
+        pop_density_hab_km2: 186.5,
+        elevation_mean_m: 3239,
+        exposure_score: 34.6,
+        density_score: 76.8,
+        lowland_score: 0.1,
+        canton_wet_ratio: 1.0,
+        is_znd: false,
+        default_exposicion: "ladera",
+        default_entorno: "urbano",
+      },
+      EC1501: {
+        pcode: "EC1501",
+        canton: "Tena",
+        prov_pcode: "EC15",
+        provincia: "Napo",
+        region: "Amazonía",
+        population_2022: 80816,
+        pop_density_hab_km2: 20.7,
+        elevation_mean_m: 1060,
+        exposure_score: 18.0,
+        density_score: 30.0,
+        lowland_score: 8.0,
+        canton_wet_ratio: 1.0,
+        is_znd: false,
+        default_exposicion: "ladera",
+        default_entorno: "rural",
+      },
+      EC2201: {
+        pcode: "EC2201",
+        canton: "Orellana",
+        prov_pcode: "EC22",
+        provincia: "Orellana",
+        region: "Amazonía",
+        population_2022: 95130,
+        pop_density_hab_km2: 13.5,
+        elevation_mean_m: 298,
+        exposure_score: 40.0,
+        density_score: 26.0,
+        lowland_score: 52.0,
+        canton_wet_ratio: 1.0,
+        is_znd: false,
+        default_exposicion: "zona_baja",
+        default_entorno: "rural",
       },
     },
     risk_operational: {
@@ -215,16 +378,25 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
           EC0901: [77.7, "Rojo", 72.7, 170.2, 116.1, 316.8, 146.6, "Pico 1–3m"],
           EC2401: [70.8, "Naranja", 69.3, 152.3, 105.0, 297.4, 145.1, "Pico 1–3m"],
           EC0907: [81.4, "Rojo", 76.6, 225.3, 116.1, 419.4, 194.1, "Pico 1–3m"],
+          EC0101: [44.8, "Amarillo", 48.1, 62.4, 42.7, 208.4, 146.0, "Pico 1–3m"],
+          EC1501: [0.0, "Verde", 0.0, -5.1, -2.0, 248.9, 254.0, "Pico 1–3m"],
+          EC2201: [0.0, "Verde", 0.0, -4.5, -2.0, 219.8, 224.3, "Pico 1–3m"],
         },
         peak_1_6m: {
           EC0901: [79.1, "Rojo", 75.0, 200.0, 120.0, 360.0, 160.0, "Pico 1–6m"],
           EC2401: [72.0, "Naranja", 71.0, 170.0, 110.0, 320.0, 150.0, "Pico 1–6m"],
           EC0907: [82.5, "Rojo", 78.2, 240.0, 122.0, 440.0, 200.0, "Pico 1–6m"],
+          EC0101: [46.0, "Amarillo", 50.0, 68.0, 45.0, 214.0, 146.0, "Pico 1–6m"],
+          EC1501: [0.0, "Verde", 0.0, -5.0, -2.0, 249.0, 254.0, "Pico 1–6m"],
+          EC2201: [0.0, "Verde", 0.0, -4.0, -1.8, 220.3, 224.3, "Pico 1–6m"],
         },
         "h=3": {
           EC0901: [74.0, "Naranja", 68.0, 145.0, 90.0, 305.0, 160.0, "2027-02"],
           EC2401: [68.0, "Naranja", 64.0, 130.0, 88.0, 280.0, 150.0, "2027-02"],
           EC0907: [78.0, "Rojo", 72.0, 190.0, 95.0, 390.0, 200.0, "2027-02"],
+          EC0101: [42.0, "Amarillo", 44.0, 52.0, 35.0, 198.0, 146.0, "2027-02"],
+          EC1501: [0.0, "Verde", 0.0, -2.0, -0.8, 252.0, 254.0, "2027-02"],
+          EC2201: [0.0, "Verde", 0.0, -1.0, -0.4, 223.3, 224.3, "2027-02"],
         },
       },
       "Gradient Boosting": {
@@ -232,11 +404,17 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
           EC0901: [75.2, "Rojo", 70.0, 160.0, 109.1, 306.6, 146.6, "Pico 1–3m"],
           EC2401: [69.0, "Naranja", 67.0, 140.0, 96.5, 285.1, 145.1, "Pico 1–3m"],
           EC0907: [79.5, "Rojo", 74.0, 210.0, 108.2, 404.1, 194.1, "Pico 1–3m"],
+          EC0101: [43.0, "Amarillo", 46.0, 58.0, 39.7, 204.0, 146.0, "Pico 1–3m"],
+          EC1501: [0.0, "Verde", 0.0, -4.0, -1.6, 250.0, 254.0, "Pico 1–3m"],
+          EC2201: [0.0, "Verde", 0.0, -3.0, -1.3, 221.3, 224.3, "Pico 1–3m"],
         },
         "h=3": {
           EC0901: [72.0, "Naranja", 65.0, 135.0, 84.0, 295.0, 160.0, "2027-02"],
           EC2401: [66.0, "Naranja", 61.0, 120.0, 80.0, 270.0, 150.0, "2027-02"],
           EC0907: [76.0, "Rojo", 70.0, 180.0, 90.0, 380.0, 200.0, "2027-02"],
+          EC0101: [40.0, "Amarillo", 42.0, 48.0, 32.0, 194.0, 146.0, "2027-02"],
+          EC1501: [0.0, "Verde", 0.0, -2.0, -0.8, 252.0, 254.0, "2027-02"],
+          EC2201: [0.0, "Verde", 0.0, -1.0, -0.4, 223.3, 224.3, "2027-02"],
         },
       },
       Climatología: {
@@ -244,6 +422,9 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
           EC0901: [0.0, "Verde", 0.0, 0.0, 0.0, 146.6, 146.6, "Pico 1–3m"],
           EC2401: [0.0, "Verde", 0.0, 0.0, 0.0, 145.1, 145.1, "Pico 1–3m"],
           EC0907: [0.0, "Verde", 0.0, 0.0, 0.0, 194.1, 194.1, "Pico 1–3m"],
+          EC0101: [0.0, "Verde", 0.0, 0.0, 0.0, 146.0, 146.0, "Pico 1–3m"],
+          EC1501: [0.0, "Verde", 0.0, 0.0, 0.0, 254.0, 254.0, "Pico 1–3m"],
+          EC2201: [0.0, "Verde", 0.0, 0.0, 0.0, 224.3, 224.3, "Pico 1–3m"],
         },
       },
     },
@@ -253,16 +434,25 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
           EC0901: [86.3, "Rojo", 83.5, 349.0, 150.0, 581.6, 232.6, "Pico El Niño 1997-98"],
           EC2401: [81.0, "Rojo", 82.6, 313.7, 206.9, 465.3, 151.6, "Pico El Niño 1997-98"],
           EC0907: [86.0, "Rojo", 84.0, 280.0, 144.3, 474.1, 194.1, "Pico El Niño 1997-98"],
+          EC0101: [48.0, "Amarillo", 51.0, 70.0, 47.0, 216.0, 146.0, "Pico El Niño 1997-98"],
+          EC1501: [12.0, "Verde", 14.0, 20.0, 8.0, 274.0, 254.0, "Pico El Niño 1997-98"],
+          EC2201: [10.0, "Verde", 12.0, 15.0, 6.7, 239.3, 224.3, "Pico El Niño 1997-98"],
         },
         "Observado (CHIRPS v2)": {
           EC0901: [98.5, "Rojo", 96.0, 828.1, 340.0, 1060.7, 232.6, "Pico El Niño 1997-98"],
           EC2401: [92.1, "Rojo", 91.0, 636.6, 420.0, 788.2, 151.6, "Pico El Niño 1997-98"],
           EC0907: [96.0, "Rojo", 94.0, 790.0, 320.0, 984.1, 194.1, "Pico El Niño 1997-98"],
+          EC0101: [52.0, "Naranja", 56.0, 95.0, 65.0, 241.0, 146.0, "Pico El Niño 1997-98"],
+          EC1501: [15.0, "Verde", 18.0, 25.0, 9.8, 279.0, 254.0, "Pico El Niño 1997-98"],
+          EC2201: [14.0, "Verde", 16.0, 22.0, 9.8, 246.3, 224.3, "Pico El Niño 1997-98"],
         },
         "Gradient Boosting": {
           EC0901: [84.0, "Rojo", 81.0, 330.0, 141.9, 562.6, 232.6, "Pico El Niño 1997-98"],
           EC2401: [79.0, "Rojo", 79.0, 290.0, 191.3, 441.6, 151.6, "Pico El Niño 1997-98"],
           EC0907: [83.5, "Rojo", 81.5, 260.0, 134.0, 454.1, 194.1, "Pico El Niño 1997-98"],
+          EC0101: [46.0, "Amarillo", 49.0, 66.0, 45.2, 212.0, 146.0, "Pico El Niño 1997-98"],
+          EC1501: [11.0, "Verde", 13.0, 18.0, 7.1, 272.0, 254.0, "Pico El Niño 1997-98"],
+          EC2201: [9.0, "Verde", 11.0, 12.0, 5.4, 236.3, 224.3, "Pico El Niño 1997-98"],
         },
       },
       "2015-16": {
@@ -270,11 +460,17 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
           EC0901: [66.8, "Naranja", 59.5, 118.2, 80.6, 264.8, 146.6, "Pico El Niño 2015-16"],
           EC2401: [60.6, "Naranja", 56.6, 107.4, 74.0, 252.5, 145.1, "Pico El Niño 2015-16"],
           EC0907: [69.0, "Naranja", 62.0, 130.0, 67.0, 324.1, 194.1, "Pico El Niño 2015-16"],
+          EC0101: [30.0, "Amarillo", 32.0, 30.0, 20.5, 176.0, 146.0, "Pico El Niño 2015-16"],
+          EC1501: [0.0, "Verde", 0.0, -8.0, -3.1, 246.0, 254.0, "Pico El Niño 2015-16"],
+          EC2201: [0.0, "Verde", 0.0, -6.0, -2.7, 218.3, 224.3, "Pico El Niño 2015-16"],
         },
         "Observado (CHIRPS v2)": {
           EC0901: [60.9, "Naranja", 53.0, 83.6, 57.0, 230.2, 146.6, "Pico El Niño 2015-16"],
           EC2401: [42.0, "Amarillo", 34.0, 24.0, 16.5, 169.1, 145.1, "Pico El Niño 2015-16"],
           EC0907: [63.0, "Naranja", 56.0, 90.0, 46.4, 284.1, 194.1, "Pico El Niño 2015-16"],
+          EC0101: [26.0, "Amarillo", 28.0, 20.0, 13.7, 166.0, 146.0, "Pico El Niño 2015-16"],
+          EC1501: [0.0, "Verde", 0.0, -10.0, -3.9, 244.0, 254.0, "Pico El Niño 2015-16"],
+          EC2201: [0.0, "Verde", 0.0, -7.0, -3.1, 217.3, 224.3, "Pico El Niño 2015-16"],
         },
       },
       "2023-24": {
@@ -282,11 +478,17 @@ function buildSiteFixture({ includeHistoricalEnso = true, includeBacktest = true
           EC0901: [77.4, "Rojo", 72.3, 115.8, 254.5, 161.3, 45.5, "Pico El Niño 2023-24"],
           EC2401: [45.1, "Amarillo", 38.1, 84.1, 55.5, 235.7, 151.6, "Pico El Niño 2023-24"],
           EC0907: [79.0, "Rojo", 74.0, 140.0, 220.0, 203.6, 63.6, "Pico El Niño 2023-24"],
+          EC0101: [36.0, "Amarillo", 38.0, 40.0, 27.4, 186.0, 146.0, "Pico El Niño 2023-24"],
+          EC1501: [0.0, "Verde", 0.0, -4.0, -1.6, 250.0, 254.0, "Pico El Niño 2023-24"],
+          EC2201: [0.0, "Verde", 0.0, -3.0, -1.3, 221.3, 224.3, "Pico El Niño 2023-24"],
         },
         "Observado (CHIRPS v2)": {
           EC0901: [95.8, "Rojo", 92.0, 554.3, 310.0, 733.1, 178.8, "Pico El Niño 2023-24"],
           EC2401: [78.0, "Rojo", 75.0, 302.8, 199.7, 454.4, 151.6, "Pico El Niño 2023-24"],
           EC0907: [96.5, "Rojo", 93.0, 580.0, 300.0, 774.1, 194.1, "Pico El Niño 2023-24"],
+          EC0101: [44.0, "Amarillo", 48.0, 55.0, 37.7, 201.0, 146.0, "Pico El Niño 2023-24"],
+          EC1501: [8.0, "Verde", 9.0, 12.0, 4.7, 266.0, 254.0, "Pico El Niño 2023-24"],
+          EC2201: [6.0, "Verde", 7.0, 9.0, 4.0, 233.3, 224.3, "Pico El Niño 2023-24"],
         },
       },
     },
@@ -302,6 +504,8 @@ class MockOption {
 
 function makeMockElement(id, initialValue = "") {
   const listeners = {};
+  const attrs = {};
+  const classes = new Set();
   let _innerHTML = "";
   const el = {
     id,
@@ -311,12 +515,42 @@ function makeMockElement(id, initialValue = "") {
     style: { display: "" },
     dataset: {},
     checked: false,
+    disabled: false,
+    attributes: attrs,
     children: [],
     className: "",
     classList: {
-      toggle() {},
-      add() {},
-      remove() {},
+      toggle(cls, force) {
+        const shouldAdd = force === undefined ? !classes.has(cls) : Boolean(force);
+        if (shouldAdd) classes.add(cls);
+        else classes.delete(cls);
+        return shouldAdd;
+      },
+      add(...clsList) {
+        clsList.forEach((c) => classes.add(c));
+      },
+      remove(...clsList) {
+        clsList.forEach((c) => classes.delete(c));
+      },
+      contains(cls) {
+        return classes.has(cls);
+      },
+    },
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+    },
+    removeAttribute(k) {
+      delete attrs[k];
+    },
+    hasAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k);
+    },
+    focus() {},
+    closest() {
+      return null;
     },
     get innerHTML() {
       return _innerHTML;
@@ -522,6 +756,7 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
     search: initialSearch,
   };
 
+  const bodyEl = makeMockElement("body", "");
   const sandbox = {
     console,
     URL,
@@ -534,13 +769,18 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
     Object,
     Set,
     JSON,
+    Promise,
     encodeURIComponent,
     decodeURIComponent,
+    requestAnimationFrame: (fn) => fn(),
     setTimeout: () => 0,
     document: {
+      body: bodyEl,
+      head: makeMockElement("head", ""),
       createElement: (tag) => makeMockElement(tag),
       getElementById(id) {
-        return elements[id] || makeMockElement(id);
+        if (!elements[id]) elements[id] = makeMockElement(id);
+        return elements[id];
       },
       querySelectorAll() {
         return [];
@@ -574,12 +814,12 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
       },
       jspdf: { jsPDF: MockJsPDF },
     },
-    L: {
+    L: fixtureOpts.noHeavyLibs ? undefined : {
       geoJSON() {
         return { addTo() { return this; } };
       },
     },
-    Plotly: { newPlot() {} },
+    Plotly: fixtureOpts.noHeavyLibs ? undefined : { newPlot() {} },
   };
 
   const html = fs.readFileSync(TEMPLATE_PATH, "utf8");
@@ -911,3 +1151,199 @@ test("downloadCantonPdf builds 2 non-overlapping pages in BOTH operational and h
   });
   assert.ok(p2TextHist.includes(expectedHistUrl), "Historical PDF missing exact scenario URL");
 });
+
+test("locality alias search maps Pechiche and Chanduy to Santa Elena (EC2401) with cantonal caveat", () => {
+  const ctx = createSandbox();
+  vm.runInNewContext("setupControls(); readUrlState(); refreshAll(false);", ctx.sandbox);
+
+  for (const query of ["Pechiche", "chanduy"]) {
+    ctx.elements["ctrl-search"].value = query;
+    ctx.elements["ctrl-search"].trigger("change");
+    assert.equal(vm.runInNewContext("SELECTED_PCODE", ctx.sandbox), "EC2401");
+    assert.equal(ctx.elements["locality-alias-banner"].style.display, "block");
+    assert.ok(
+      ctx.elements["locality-alias-banner"].textContent.toLowerCase().includes("escala cantonal"),
+      `${query}: missing cantonal-scale caveat`,
+    );
+  }
+
+  // Selecting a canton directly clears the alias banner
+  ctx.elements["ctrl-search"].value = "Guayaquil";
+  ctx.elements["ctrl-search"].trigger("change");
+  assert.equal(vm.runInNewContext("SELECTED_PCODE", ctx.sandbox), "EC0901");
+  assert.equal(ctx.elements["locality-alias-banner"].style.display, "none");
+});
+
+test("Action-First v2 panel renders across Guayaquil, Santa Elena, Cuenca, Tena, Orellana without 'sin peligro'", () => {
+  const ctx = createSandbox();
+  vm.runInNewContext("setupControls(); readUrlState(); renderOfficialVerificationBar();", ctx.sandbox);
+
+  const cases = [
+    ["EC0901", "hogar", "preparacion", "auto", "auto"],
+    ["EC2401", "agricultura", "evento", "zona_baja", "rural"],
+    ["EC0101", "escuela", "preparacion", "ladera", "urbano"],
+    ["EC1501", "gad", "recuperacion", "ladera", "rural"],
+    ["EC2201", "hogar", "preparacion", "zona_baja", "rural"],
+  ];
+
+  for (const [pcode, prof, stage, exp, env] of cases) {
+    ctx.setState(pcode, prof, "operational", "peak_1_3m", "Ensemble (GB + TFT)");
+    vm.runInNewContext(
+      `ACTIVE_STAGE = ${JSON.stringify(stage)}; ACTIVE_EXPOSURE = ${JSON.stringify(exp)}; ACTIVE_ENV = ${JSON.stringify(env)}; renderSelectedCanton();`,
+      ctx.sandbox,
+    );
+    const prioHtml = ctx.elements["priority-actions-list"].innerHTML;
+    assert.equal((prioHtml.match(/<li/g) || []).length, 3, `${pcode}: expected 3 priority actions`);
+    assert.ok(ctx.elements["list-win-hoy"].innerHTML.includes("<li"));
+    assert.ok(ctx.elements["list-win-semana"].innerHTML.includes("<li"));
+    assert.ok(ctx.elements["list-win-emergencia"].innerHTML.includes("<li"));
+    assert.ok(ctx.elements["what-to-avoid-list"].innerHTML.includes("<li"));
+    assert.ok(ctx.elements["warning-signs-list"].innerHTML.includes("<li"));
+    assert.ok(ctx.elements["protocol-sources-strip"].innerHTML.includes("2026-12-31"));
+    const tplHtml = fs.readFileSync(TEMPLATE_PATH, "utf8");
+    assert.ok(
+      tplHtml.includes('id="horizon-boundary-pill"') && tplHtml.includes("24–72"),
+    );
+    assert.ok(
+      ctx.elements["official-status-badge"].textContent.includes("Sin información oficial verificada") ||
+        ctx.elements["official-status-badge"].innerHTML.includes("Sin información oficial verificada"),
+    );
+
+    const allRendered = [
+      ctx.elements["sem-title"].textContent,
+      ctx.elements["sem-reason"].textContent,
+      prioHtml,
+      ctx.elements["what-to-avoid-list"].innerHTML,
+      ctx.elements["warning-signs-list"].innerHTML,
+      ctx.elements["official-verif-copy"] ? ctx.elements["official-verif-copy"].textContent : "",
+      vm.runInNewContext("buildShareMessage()", ctx.sandbox),
+    ]
+      .join(" ")
+      .toLowerCase();
+    for (const phrase of [...BANNED_PHRASES, "sin peligro", "sin riesgo"]) {
+      assert.ok(!allRendered.includes(phrase), `${pcode}/${prof}/${stage}: banned ${phrase}`);
+    }
+
+    // copyChecklist copies local checklist + official status + exact URL
+    ctx.copiedTexts.length = 0;
+    const chkText = vm.runInNewContext("copyChecklist()", ctx.sandbox);
+    assert.ok(chkText.includes("ECU 911"));
+    assert.ok(chkText.includes("Sin información oficial verificada"));
+    assert.ok(chkText.includes(EXPECTED_INAMHI_URL));
+  }
+});
+
+test("historical mode disables stage switching and frames Action-First panel retrospectively", () => {
+  const ctx = createSandbox();
+  ctx.setState("EC0901", "hogar", "event", "1997-98", "Ensemble (GB + TFT)");
+  vm.runInNewContext("ACTIVE_STAGE = 'evento'; renderSelectedCanton();", ctx.sandbox);
+
+  assert.equal(ctx.elements["stage-hist-note"].style.display, "block");
+  assert.ok(ctx.elements["priority-actions-heading"].textContent.toLowerCase().includes("históric"));
+  assert.ok(ctx.elements["avoid-heading"].textContent.toLowerCase().includes("históric"));
+  assert.ok(ctx.elements["fresh-validity"].textContent.toLowerCase().includes("no vigente"));
+  assert.ok(!ctx.sandbox.window.location.search.includes("etapa="));
+});
+
+test("freshness strip differentiates observation/generation/official dates and shows stale/missing badges", () => {
+  const ctxFresh = createSandbox();
+  ctxFresh.setState("EC0901", "hogar", "operational", "peak_1_3m", "Ensemble (GB + TFT)");
+  vm.runInNewContext("renderSelectedCanton();", ctxFresh.sandbox);
+  assert.ok(ctxFresh.elements["fresh-obs"].innerHTML.includes("Oct 2026"));
+  assert.ok(ctxFresh.elements["fresh-obs"].innerHTML.includes("Nov 2026"));
+  assert.ok(ctxFresh.elements["fresh-gen"].innerHTML.includes("2026-12-24"));
+  assert.ok(ctxFresh.elements["fresh-official"].innerHTML.includes("Sin información oficial verificada"));
+  assert.ok(ctxFresh.elements["fresh-validity"].textContent.includes("Dic 2026"));
+
+  const ctxStale = createSandbox("", { staleFreshness: true });
+  ctxStale.setState("EC0901", "hogar", "operational", "peak_1_3m", "Ensemble (GB + TFT)");
+  vm.runInNewContext("renderSelectedCanton();", ctxStale.sandbox);
+  assert.ok(ctxStale.elements["fresh-obs"].innerHTML.includes("Datos atrasados"));
+
+  const ctxMissing = createSandbox("", { missingDates: true });
+  ctxMissing.setState("EC0901", "hogar", "operational", "peak_1_3m", "Ensemble (GB + TFT)");
+  vm.runInNewContext("renderSelectedCanton();", ctxMissing.sandbox);
+  assert.ok(ctxMissing.elements["fresh-obs"].innerHTML.includes("Sin datos"));
+});
+
+test("Quick Mode (vista=rapida) works without Leaflet/Plotly and matches Python build_share_url()", () => {
+  const initSearch =
+    "?canton=EC2401&perfil=agricultura&modo=operational&horizonte=peak_1_3m&modelo=Ensemble+%28GB+%2B+TFT%29&etapa=evento&exposicion=zona_baja&entorno=rural&vista=rapida";
+  const ctx = createSandbox(initSearch, { noHeavyLibs: true });
+  vm.runInNewContext("setupControls(); readUrlState(); refreshAll(false);", ctx.sandbox);
+
+  assert.equal(ctx.sandbox.document.body.classList.contains("quick-mode"), true);
+  assert.equal(ctx.elements["btn-quick-mode"].getAttribute("aria-pressed"), "true");
+  assert.ok(ctx.elements["chart-comp-fallback"].innerHTML.includes("Riesgo total"));
+
+  const jsUrl = vm.runInNewContext("buildShareUrl()", ctx.sandbox);
+  const pyUrl = getPythonShareUrl({
+    pcode: "EC2401",
+    perfil: "agricultura",
+    mode: "operational",
+    horizonte: "peak_1_3m",
+    modelo: "Ensemble (GB + TFT)",
+    etapa: "evento",
+    exposicion: "zona_baja",
+    entorno: "rural",
+    vista: "rapida",
+  });
+  assert.equal(jsUrl, pyUrl);
+});
+
+test("jsPDF generates 2 non-overlapping pages with v2 actions/sources across 4 regions", () => {
+  const ctx = createSandbox();
+  const cases = [
+    ["EC0901", "hogar", "preparacion", "auto", "auto"],
+    ["EC2401", "agricultura", "evento", "zona_baja", "rural"],
+    ["EC0101", "escuela", "preparacion", "ladera", "urbano"],
+    ["EC1501", "gad", "recuperacion", "ladera", "rural"],
+    ["EC2201", "hogar", "preparacion", "zona_baja", "rural"],
+  ];
+
+  for (const [pcode, prof, stage, exp, env] of cases) {
+    ctx.clearPdfEvents();
+    ctx.setState(pcode, prof, "operational", "peak_1_3m", "Ensemble (GB + TFT)");
+    vm.runInNewContext(
+      `ACTIVE_STAGE = ${JSON.stringify(stage)}; ACTIVE_EXPOSURE = ${JSON.stringify(exp)}; ACTIVE_ENV = ${JSON.stringify(env)}; downloadCantonPdf();`,
+      ctx.sandbox,
+    );
+    assert.equal(ctx.pdfEvents.filter((e) => e.type === "addPage").length, 1);
+
+    const p1All = ctx.pdfEvents
+      .filter((e) => e.page === 1 && (e.type === "text" || e.type === "table"))
+      .map((e) => (e.type === "text" ? e.text : JSON.stringify(e.body)))
+      .join(" ");
+    const p2Events = ctx.pdfEvents.filter((e) => e.page === 2 && (e.type === "text" || e.type === "table"));
+    const p2All = p2Events
+      .map((e) => (e.type === "text" ? e.text : JSON.stringify(e.body)))
+      .join(" ");
+    const p2UrlStream = p2Events
+      .filter((e) => e.type === "text")
+      .map((e) => e.text)
+      .join(" ")
+      .replace(/\s+/g, "");
+
+    assert.ok(p1All.includes("Sin información oficial verificada"), `${pcode}: missing official status`);
+    assert.ok(p1All.includes("24–72"), `${pcode}: missing temporal boundary`);
+    assert.ok(p2All.includes("evitar") || p2All.includes("Evitar"), `${pcode}: missing Qué evitar`);
+    assert.ok(p2All.includes("2026-12-31"), `${pcode}: missing verification date`);
+    assert.ok(!p1All.toLowerCase().includes("sin peligro") && !p2All.toLowerCase().includes("sin peligro"));
+    assert.ok(Math.max(...p2Events.map((e) => e.bottom || e.y)) <= 756, `${pcode}: P2 overflow`);
+    const p1Items = ctx.pdfEvents.filter((e) => e.page === 1 && e.type === "text");
+    assert.ok(Math.max(...p1Items.map((e) => e.bottom || e.y)) <= 756, `${pcode}: P1 overflow`);
+
+    const expectedUrl = getPythonShareUrl({
+      pcode,
+      perfil: prof,
+      mode: "operational",
+      horizonte: "peak_1_3m",
+      modelo: "Ensemble (GB + TFT)",
+      etapa: stage,
+      exposicion: exp,
+      entorno: env,
+    });
+    assert.ok(p2UrlStream.includes(expectedUrl), `${pcode}: PDF missing canonical URL`);
+  }
+});
+

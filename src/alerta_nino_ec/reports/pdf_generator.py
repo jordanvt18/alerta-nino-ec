@@ -10,6 +10,8 @@ from html import escape as html_escape
 import matplotlib
 
 matplotlib.use("Agg")
+from typing import Any
+
 import matplotlib.pyplot as plt
 import pandas as pd
 from reportlab.lib import colors
@@ -31,45 +33,25 @@ from alerta_nino_ec.pages.build_site import (
     ACTION_PROFILES,
     EMERGENCY_CONTACTS,
     INAMHI_ALERTS_URL,
+    LAST_PROTOCOL_VERIFIED_DATE,
     MONTH_NAMES_ES,
+    OFFICIAL_ALERTS_STATUS,
     PREVENTIVE_DISCLAIMER,
     build_share_url,
+    resolve_action_guide,
+    validate_official_alerts_status,
 )
 
-RECOMMENDATIONS_BY_TIER: dict[str, list[str]] = {
-    "Verde": [
-        "Mantener monitoreo rutinario de avisos oficiales INAMHI / NOAA CPC / SNGR.",
-        "Verificar planes cantonales de contingencia y limpieza preventiva de alcantarillado.",
-        "Actualizar catastro de zonas agrícolas e infraestructura crítica en riberas.",
-    ],
-    "Amarillo": [
-        "Activar monitoreo reforzado de niveles hídricos y pronósticos mensuales a 1–3 meses.",
-        "Inspeccionar drenajes pluviales, puentes, taludes y rutas seguras prioritarias.",
-        "Informar preventivamente a agricultores sobre posibles excesos de humedad y plagas.",
-    ],
-    "Naranja": [
-        (
-            "Convocar preventivamente al COE Cantonal para coordinar preparación ante lluvias "
-            "intensas."
-        ),
-        "Preposicionar equipos de bombeo, kits humanitarios y albergues en parroquias bajas.",
-        "Reforzar difusión de avisos oficiales en zonas inundables, riberas y laderas inestables.",
-    ],
-    "Rojo": [
-        (
-            "Priorizar preparación junto al COE Cantonal y consultar avisos oficiales de "
-            "INAMHI y SNGR."
-        ),
-        (
-            "Preparar rutas seguras en zonas inundables y seguir las órdenes oficiales de "
-            "evacuación."
-        ),
-        (
-            "No cruzar a pie ni en vehículo calles inundadas y no manipular tableros eléctricos "
-            "si están mojados."
-        ),
-    ],
+STAGE_LABELS_PDF: dict[str, str] = {
+    "preparacion": "Antes / Preparación",
+    "evento": "Evento observado",
+    "recuperacion": "Recuperación",
 }
+EXP_LABELS_PDF: dict[str, str] = {
+    "zona_baja": "Zona baja (< 300 m)",
+    "ladera": "Ladera (≥ 300 m)",
+}
+ENV_LABELS_PDF: dict[str, str] = {"urbano": "Urbano", "rural": "Rural"}
 
 
 def _make_forecast_chart(
@@ -329,69 +311,84 @@ def _build_canton_pdf_story(
     model_col: str = "pred_ens_mm",
     backtest_df: pd.DataFrame | None = None,
     profile: str = "hogar",
+    *,
+    stage: str = "preparacion",
+    exposicion: str = "auto",
+    entorno: str = "auto",
+    vista: str = "completa",
+    freshness_meta: dict[str, Any] | None = None,
+    official_alerts_meta: dict[str, Any] | None = None,
+    locality_note: str | None = None,
 ) -> list[object]:
     """Assemble ReportLab flowables for a balanced 2-page preventive cantonal PDF."""
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
         "TitleCustom",
         parent=styles["Title"],
-        fontSize=14.8,
-        leading=17.8,
+        fontSize=14.2,
+        leading=17.0,
         textColor=colors.HexColor("#0f172a"),
         alignment=0,
-        spaceAfter=2,
+        spaceAfter=1,
     )
     subtitle_style = ParagraphStyle(
         "SubtitleCustom",
         parent=styles["Normal"],
-        fontSize=8.2,
-        leading=10.8,
+        fontSize=7.5,
+        leading=9.6,
         textColor=colors.HexColor("#475569"),
-        spaceAfter=4,
+        spaceAfter=3,
     )
     disclaimer_style = ParagraphStyle(
         "DisclaimerCustom",
         parent=styles["Normal"],
-        fontSize=8.1,
-        leading=11.0,
+        fontSize=7.4,
+        leading=9.6,
         textColor=colors.HexColor("#78350f"),
     )
     hist_note_style = ParagraphStyle(
         "HistNoteCustom",
         parent=styles["Normal"],
-        fontSize=8.2,
-        leading=11.0,
+        fontSize=7.6,
+        leading=9.8,
         textColor=colors.HexColor("#1e3a8a"),
+    )
+    stale_style = ParagraphStyle(
+        "StaleCustom",
+        parent=styles["Normal"],
+        fontSize=7.4,
+        leading=9.4,
+        textColor=colors.HexColor("#7c2d12"),
     )
     h2_style = ParagraphStyle(
         "H2Custom",
         parent=styles["Heading2"],
-        fontSize=10.6,
-        leading=13.0,
+        fontSize=9.6,
+        leading=11.6,
         textColor=colors.HexColor("#0f172a"),
-        spaceBefore=5.5,
-        spaceAfter=3.0,
+        spaceBefore=4.0,
+        spaceAfter=2.2,
     )
     body_style = ParagraphStyle(
         "BodyCustom",
         parent=styles["Normal"],
-        fontSize=7.9,
-        leading=10.2,
+        fontSize=6.9,
+        leading=8.7,
         textColor=colors.HexColor("#1e293b"),
     )
     small_style = ParagraphStyle(
         "SmallCustom",
         parent=styles["Normal"],
-        fontSize=7.3,
-        leading=9.5,
+        fontSize=6.6,
+        leading=8.2,
         textColor=colors.HexColor("#334155"),
     )
     footer_style = ParagraphStyle(
         "FooterCustom",
         parent=styles["Normal"],
-        fontSize=7.0,
-        leading=9.3,
-        textColor=colors.HexColor("#64748b"),
+        fontSize=6.5,
+        leading=8.3,
+        textColor=colors.HexColor("#475569"),
     )
 
     tier = str(canton_row["alert_level"])
@@ -403,9 +400,18 @@ def _build_canton_pdf_story(
     region = str(canton_row["region"])
     period_key = str(canton_row["period_key"])
     model_name = str(canton_row["model"])
+    elev_m = float(canton_row["elevation_mean_m"])
+    dens_v = float(canton_row.get("pop_density_hab_km2", 0.0))
     is_historical = period_key in TEST_EVENT_WINDOWS
     event_window_label = _format_event_window_es(period_key) if is_historical else ""
     wet_ratio = float(canton_row.get("canton_wet_ratio", 1.0))
+
+    safe_profile = profile if profile in ACTION_PROFILES else "hogar"
+    eff_stage = "preparacion" if is_historical else stage
+    eff_exp = ("zona_baja" if elev_m < 300.0 else "ladera") if exposicion == "auto" else exposicion
+    eff_env = ("urbano" if dens_v >= 150.0 else "rural") if entorno == "auto" else entorno
+    guide = resolve_action_guide(safe_profile, stage=eff_stage, exposicion=eff_exp, entorno=eff_env)
+    oa = validate_official_alerts_status(official_alerts_meta or OFFICIAL_ALERTS_STATUS)
 
     origin_ref = ""
     if not is_historical and not prov_forecasts.empty and "origin_date" in prov_forecasts.columns:
@@ -423,11 +429,15 @@ def _build_canton_pdf_story(
 
     share_url = build_share_url(
         pcode=str(canton_row["pcode"]),
-        perfil=profile,
+        perfil=safe_profile,
         mode="event" if is_historical else "operational",
         horizonte=None if is_historical else period_key,
         evento=period_key if is_historical else None,
         modelo=model_name,
+        etapa=eff_stage,
+        exposicion=exposicion,
+        entorno=entorno,
+        vista=vista,
     )
 
     elements: list[object] = []
@@ -436,7 +446,7 @@ def _build_canton_pdf_story(
     header_title = (
         f"<b>ALERTA NIÑO EC</b><br/>Análisis Histórico — El Niño {period_key} — {canton_name}"
         if is_historical
-        else f"<b>ALERTA NIÑO EC</b><br/>Boletín Cantonal Preventivo — {canton_name}"
+        else f"<b>ALERTA NIÑO EC</b><br/>Guía Preventiva Cantonal — {canton_name}"
     )
     header_data = [
         [
@@ -446,8 +456,8 @@ def _build_canton_pdf_story(
                 ParagraphStyle(
                     "Badge",
                     parent=styles["Normal"],
-                    fontSize=10.5,
-                    leading=13,
+                    fontSize=10.2,
+                    leading=12.4,
                     alignment=1,
                     textColor=colors.white,
                 ),
@@ -461,15 +471,15 @@ def _build_canton_pdf_story(
                 ("BACKGROUND", (0, 0), (0, 0), colors.HexColor("#f1f5f9")),
                 ("BACKGROUND", (1, 0), (1, 0), colors.HexColor(badge_hex)),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 10),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-                ("TOPPADDING", (0, 0), (-1, -1), 7),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+                ("LEFTPADDING", (0, 0), (-1, -1), 9),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
             ]
         )
     )
     elements.append(header_tbl)
-    elements.append(Spacer(1, 4))
+    elements.append(Spacer(1, 3))
 
     if is_historical:
         sub_html = (
@@ -487,9 +497,9 @@ def _build_canton_pdf_story(
             f"Generado: {generated_at}"
         )
     elements.append(Paragraph(sub_html, subtitle_style))
-    elements.append(Spacer(1, 3))
+    elements.append(Spacer(1, 2.5))
 
-    # Prominent disclaimer & official alerts link BEFORE indicators or actions
+    # Prominent disclaimer + official alerts status + temporal boundary BEFORE KPIs
     disc_lead = (
         f"<b>ANÁLISIS HISTÓRICO (NO ES UN AVISO VIGENTE) — El Niño {period_key} "
         f"({event_window_label}).</b> "
@@ -500,8 +510,10 @@ def _build_canton_pdf_story(
         [
             [
                 Paragraph(
-                    f"{disc_lead}{PREVENTIVE_DISCLAIMER}. No simula inundaciones, "
-                    "deslizamientos ni caudales. Consulta siempre avisos oficiales en INAMHI: "
+                    f"{disc_lead}{PREVENTIVE_DISCLAIMER}. Estado de alertas oficiales: "
+                    f"<b>{oa['status_label']}</b>. Perspectiva climática mensual (1–6 meses); "
+                    "NO reemplaza el pronóstico del tiempo a 24–72 h ni determina si una vía es "
+                    "segura. Avisos oficiales INAMHI: "
                     f"<b>{INAMHI_ALERTS_URL}</b> · SNGR · ERFEN · Emergencias: <b>ECU 911</b>.",
                     disclaimer_style,
                 )
@@ -515,15 +527,48 @@ def _build_canton_pdf_story(
                 ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#fef3c7")),
                 ("BOX", (0, 0), (-1, -1), 0.9, colors.HexColor("#d97706")),
                 ("LINEBEFORE", (0, 0), (0, -1), 3.0, colors.HexColor("#b45309")),
-                ("LEFTPADDING", (0, 0), (-1, -1), 8),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+                ("TOPPADDING", (0, 0), (-1, -1), 4.2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4.2),
             ]
         )
     )
     elements.append(disclaimer_tbl)
-    elements.append(Spacer(1, 6))
+    elements.append(Spacer(1, 3.5))
+
+    # Optional locality caveat or stale data alert on Page 1
+    extra_notes: list[str] = []
+    if locality_note:
+        extra_notes.append(
+            f"<b>Localidad consultada:</b> {html_escape(locality_note)}. "
+            f"Escala cantonal ({canton_row['pcode']}): no existe desagregación parroquial "
+            "ni comunal."
+        )
+    if freshness_meta and freshness_meta.get("overall_status") == "stale":
+        stale_list = ", ".join(str(x) for x in freshness_meta.get("stale_feeds", []))
+        extra_notes.append(
+            f"<b>Advertencia de datos atrasados:</b> feeds desactualizados ({stale_list}). "
+            "Verifica información reciente en INAMHI y SNGR."
+        )
+    if extra_notes:
+        note_tbl = Table(
+            [[Paragraph(" · ".join(extra_notes), stale_style)]], colWidths=[7.3 * inch]
+        )
+        note_tbl.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#ffedd5")),
+                    ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#c2410c")),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        elements.append(note_tbl)
+        elements.append(Spacer(1, 3.5))
 
     # KPI Summary grid (strict temporal labels; zero fallback to current ENSO in historical mode)
     anom_mm = float(canton_row["forecast_anom_mm"])
@@ -556,13 +601,13 @@ def _build_canton_pdf_story(
                 "Anomalía pico estimada",
                 f"{anom_mm:+.1f} mm ({anom_pct:+.1f}%)",
                 "Densidad poblacional",
-                f"{float(canton_row['pop_density_hab_km2']):,.1f} hab/km²",
+                f"{dens_v:,.1f} hab/km²",
             ],
             [
                 "Lluvia pico / Normal",
                 f"{fc_mm:.1f} / {cl_mm:.1f} mm",
                 "Elevación media (DEM)",
-                f"{float(canton_row['elevation_mean_m']):,.0f} m s.n.m.",
+                f"{elev_m:,.0f} m s.n.m.",
             ],
             [enso_lbl_1, enso_val_1, enso_lbl_2, enso_val_2],
         ]
@@ -574,7 +619,7 @@ def _build_canton_pdf_story(
         kpi_data = [
             ["Indicador", "Valor", "Indicador", "Valor"],
             [
-                "Índice de riesgo compuesto",
+                "Índice preventivo compuesto",
                 f"{float(canton_row['risk_index']):.1f} / 100 ({tier})",
                 "Población (Censo 2022)",
                 f"{int(round(float(canton_row['population_2022']))):,} hab.",
@@ -583,13 +628,13 @@ def _build_canton_pdf_story(
                 "Anomalía lluvia estimada",
                 f"{anom_mm:+.1f} mm ({anom_pct:+.1f}%)",
                 "Densidad poblacional",
-                f"{float(canton_row['pop_density_hab_km2']):,.1f} hab/km²",
+                f"{dens_v:,.1f} hab/km²",
             ],
             [
                 "Lluvia estimada / Normal",
                 f"{fc_mm:.1f} / {cl_mm:.1f} mm",
                 "Elevación media (DEM)",
-                f"{float(canton_row['elevation_mean_m']):,.0f} m s.n.m.",
+                f"{elev_m:,.0f} m s.n.m.",
             ],
             [
                 f"ONI / RONI ({enso_ref_txt})",
@@ -606,18 +651,18 @@ def _build_canton_pdf_story(
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 7.9),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.6),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
                 ("LEFTPADDING", (0, 0), (-1, -1), 5),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                ("TOPPADDING", (0, 0), (-1, -1), 3.8),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.8),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.3),
             ]
         )
     )
     elements.append(kpi_tbl)
-    elements.append(Spacer(1, 8))
+    elements.append(Spacer(1, 6))
 
     # Charts on page 1 (strict temporal separation)
     if is_historical:
@@ -635,8 +680,8 @@ def _build_canton_pdf_story(
             else None
         )
         if hist_png is not None:
-            elements.append(Image(hist_png, width=7.1 * inch, height=2.40 * inch))
-            elements.append(Spacer(1, 6))
+            elements.append(Image(hist_png, width=7.0 * inch, height=2.22 * inch))
+            elements.append(Spacer(1, 5))
         else:
             no_fc_tbl = Table(
                 [
@@ -658,13 +703,13 @@ def _build_canton_pdf_story(
                         ("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor("#93c5fd")),
                         ("LEFTPADDING", (0, 0), (-1, -1), 8),
                         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-                        ("TOPPADDING", (0, 0), (-1, -1), 6),
-                        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                        ("TOPPADDING", (0, 0), (-1, -1), 5),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
                     ]
                 )
             )
             elements.append(no_fc_tbl)
-            elements.append(Spacer(1, 6))
+            elements.append(Spacer(1, 5))
 
         enso_png = _make_enso_chart(
             enso_df,
@@ -672,7 +717,7 @@ def _build_canton_pdf_story(
             event_name=period_key,
         )
         if enso_png is not None:
-            elements.append(Image(enso_png, width=7.1 * inch, height=2.25 * inch))
+            elements.append(Image(enso_png, width=7.0 * inch, height=2.08 * inch))
         else:
             elements.append(
                 Paragraph(
@@ -684,16 +729,15 @@ def _build_canton_pdf_story(
     else:
         if not prov_forecasts.empty and model_col in prov_forecasts.columns:
             fc_png = _make_forecast_chart(prov_forecasts, provincia, model_col, wet_ratio)
-            elements.append(Image(fc_png, width=7.1 * inch, height=2.40 * inch))
-            elements.append(Spacer(1, 6))
+            elements.append(Image(fc_png, width=7.0 * inch, height=2.22 * inch))
+            elements.append(Spacer(1, 5))
         enso_png = _make_enso_chart(enso_df)
         if enso_png is not None:
-            elements.append(Image(enso_png, width=7.1 * inch, height=2.25 * inch))
+            elements.append(Image(enso_png, width=7.0 * inch, height=2.08 * inch))
 
     elements.append(PageBreak())
 
-    # Page 2: Plain-Spanish explanation + ALL updated protocols + Contacts + Decomposition
-    elev_m = float(canton_row["elevation_mean_m"])
+    # PAGE 2: Citizen Action v2 (3 Priorities / Avoid / Warning Signs) + Multi-profile + Channels
     terrain_key = "baja" if elev_m < 300.0 else "andina"
     terrain_note = (
         "por ser zona baja (< 300 m s.n.m.), conviene priorizar preparación ante anegamientos, "
@@ -717,7 +761,7 @@ def _build_canton_pdf_story(
             else "valores cercanos a lo normal del mes"
         )
     tier_plain_lead = {
-        "Verde": "Riesgo bajo orientativo: mantén prevención básica y vigilancia rutinaria.",
+        "Verde": "Nivel bajo orientativo: mantén prevención básica y vigilancia rutinaria.",
         "Amarillo": "Precaución orientativa: prepara drenajes y mochila con calma.",
         "Naranja": "Atención alta orientativa: protege bienes, revisa rutas y sigue avisos.",
         "Rojo": (
@@ -734,16 +778,71 @@ def _build_canton_pdf_story(
             h2_style,
         )
     )
+    prof_label = ACTION_PROFILES[safe_profile]["label"]
+    ctx_txt = (
+        f"Perfil: <b>{prof_label}</b> · Etapa: <b>"
+        f"{'Referencia histórica' if is_historical else STAGE_LABELS_PDF[eff_stage]}</b> · "
+        f"Contexto: <b>{EXP_LABELS_PDF[eff_exp]} / {ENV_LABELS_PDF[eff_env]}</b>"
+    )
     elements.append(
         Paragraph(
             f"<b>{tier_plain_lead}</b> En <b>{canton_name}</b> ({provincia}), el modelo estima "
             f"{rain_phrase} en el período <b>{canton_row['target_label']}</b> "
-            f"(elevación media: {elev_m:,.0f} m). En tu territorio, {terrain_note}.",
+            f"(elevación media: {elev_m:,.0f} m). En tu territorio, {terrain_note}. {ctx_txt}.",
             body_style,
         )
     )
-    elements.append(Spacer(1, 4))
+    elements.append(Spacer(1, 2.5))
 
+    # Action-First v2 structured table for active profile + stage + exposure + environment
+    v2_head = (
+        f"Guía Ciudadana — Ejercicio Histórico (El Niño {period_key}) · {prof_label}"
+        if is_historical
+        else f"Acciones Prioritarias, Qué Evitar y Señales ECU 911 — {prof_label}"
+    )
+    elements.append(Paragraph(v2_head, h2_style))
+    prio_html = "<br/>".join(
+        f"{i + 1}. {html_escape(t)}" for i, t in enumerate(guide["prioridades_3"])
+    )
+    avoid_html = "<br/>".join(f"• {html_escape(t)}" for t in guide["que_evitar"][:4])
+    signs_html = "<br/>".join(f"• {html_escape(t)}" for t in guide["senales_ecu911"][:3])
+    v2_rows = [
+        ["Bloque", f"Orientación verificada (fuentes oficiales: {LAST_PROTOCOL_VERIFIED_DATE})"],
+        [Paragraph("<b>3 prioridades</b>", body_style), Paragraph(prio_html, body_style)],
+        [Paragraph("<b>Qué evitar</b>", body_style), Paragraph(avoid_html, body_style)],
+        [Paragraph("<b>Señales ECU 911</b>", body_style), Paragraph(signs_html, body_style)],
+    ]
+    v2_tbl = Table(v2_rows, colWidths=[1.25 * inch, 6.05 * inch])
+    v2_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0c4a6e")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 7.2),
+                (
+                    "ROWBACKGROUNDS",
+                    (0, 1),
+                    (-1, -1),
+                    [
+                        colors.HexColor("#f0f9ff"),
+                        colors.HexColor("#fef2f2"),
+                        colors.HexColor("#fff7ed"),
+                    ],
+                ),
+                ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#cbd5e1")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4.5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4.5),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    elements.append(v2_tbl)
+    elements.append(Spacer(1, 2.5))
+
+    # Multi-profile compact checklist synced with ACTION_PROFILES (incl. hogar safety text)
     measures_heading = (
         f"Medidas Preventivas de Referencia (Ejercicio Histórico — El Niño {period_key}) — "
         f"Nivel {tier.upper()}"
@@ -751,82 +850,78 @@ def _build_canton_pdf_story(
         else f"Medidas Preventivas Sugeridas — Nivel {tier.upper()}"
     )
     elements.append(Paragraph(measures_heading, h2_style))
-    if is_historical:
-        elements.append(
-            Paragraph(
-                "<i>Ejercicio retrospectivo de referencia; estas recomendaciones NO constituyen "
-                "una alerta ni una orden vigente.</i>",
-                small_style,
-            )
-        )
-        elements.append(Spacer(1, 2))
     action_rows: list[list[object]] = [["Perfil", "Medidas orientativas (lenguaje práctico)"]]
-    profile_labels = [
-        ("hogar", "Hogar y familia"),
-        ("agricultura", "Campo y producción"),
-        ("gad", "GAD / Comunidad"),
-    ]
-    for profile_key, label in profile_labels:
-        items = ACTION_PROFILES[profile_key]["by_tier"].get(tier, {}).get(terrain_key, [])
-        bullet_html = "<br/>".join(f"• {item}" for item in items)
+    profile_list = [("hogar", "Hogar y familia"), (safe_profile, prof_label)]
+    seen_p: set[str] = set()
+    for pkey, plbl in profile_list:
+        if pkey in seen_p:
+            continue
+        seen_p.add(pkey)
+        items = ACTION_PROFILES[pkey]["by_tier"].get(tier, {}).get(terrain_key, [])
+        bullet_html = "<br/>".join(f"• {html_escape(item)}" for item in items)
         action_rows.append(
-            [Paragraph(f"<b>{label}</b>", body_style), Paragraph(bullet_html, body_style)]
+            [Paragraph(f"<b>{plbl}</b>", body_style), Paragraph(bullet_html, body_style)]
         )
-
-    action_tbl = Table(action_rows, colWidths=[1.35 * inch, 5.95 * inch])
+    action_tbl = Table(action_rows, colWidths=[1.25 * inch, 6.05 * inch])
     action_tbl.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(badge_hex)),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, 0), 8.1),
+                ("FONTSIZE", (0, 0), (-1, 0), 7.2),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
-                ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                ("TOPPADDING", (0, 0), (-1, -1), 3.2),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.2),
+                ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#cbd5e1")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4.5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4.5),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.3),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ]
         )
     )
     elements.append(action_tbl)
-    elements.append(Spacer(1, 4))
+    elements.append(Spacer(1, 2.5))
 
-    elements.append(Paragraph("Canales Oficiales de Emergencia e Información — Ecuador", h2_style))
+    elements.append(
+        Paragraph(
+            f"Canales Oficiales Primarios — Ecuador (Últ. verificación: "
+            f"{LAST_PROTOCOL_VERIFIED_DATE})",
+            h2_style,
+        )
+    )
     contact_rows: list[list[object]] = [["Institución", "Servicio", "Acceso"]]
     for item in EMERGENCY_CONTACTS:
         contact_rows.append(
             [
-                Paragraph(f"<b>{item['name']}</b>", small_style),
-                Paragraph(item["role"], small_style),
+                Paragraph(f"<b>{html_escape(item['name'])}</b>", small_style),
+                Paragraph(html_escape(item["role"]), small_style),
                 Paragraph(
-                    f"{item['contact']}<br/>{item['url'].replace('https://', '')}",
+                    f"{html_escape(item['contact'])}<br/>{item['url'].replace('https://', '')}",
                     small_style,
                 ),
             ]
         )
-    contact_tbl = Table(contact_rows, colWidths=[2.0 * inch, 3.15 * inch, 2.15 * inch])
+    contact_tbl = Table(contact_rows, colWidths=[1.95 * inch, 3.2 * inch, 2.15 * inch])
     contact_tbl.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, 0), 7.8),
+                ("FONTSIZE", (0, 0), (-1, 0), 7.0),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f1f5f9")]),
                 ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 3.8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 3.8),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.0),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ]
         )
     )
     elements.append(contact_tbl)
-    elements.append(Spacer(1, 4))
+    elements.append(Spacer(1, 2.5))
 
     elements.append(Paragraph("Descomposición Técnica del Índice de Riesgo", h2_style))
     hazard_desc = (
@@ -843,69 +938,58 @@ def _build_canton_pdf_story(
             Paragraph(hazard_desc, small_style),
         ],
         [
-            "Zonas bajas (L)",
-            f"{float(canton_row['lowland_score']):.1f}",
-            "55% de E",
-            Paragraph("Susceptibilidad topográfica según elevación (DEM).", small_style),
-        ],
-        [
-            "Densidad poblacional (D)",
-            f"{float(canton_row['density_score']):.1f}",
-            "45% de E",
-            Paragraph("Densidad log-escalada (INEC Censo 2022).", small_style),
-        ],
-        [
-            "Exposición (E)",
-            f"{float(canton_row['exposure_score']):.1f}",
+            "Zonas bajas (L) / Densidad (D)",
+            f"{float(canton_row['lowland_score']):.1f} / {float(canton_row['density_score']):.1f}",
             "0.55L + 0.45D",
-            Paragraph("Vulnerabilidad física y humana potencial del cantón.", small_style),
+            Paragraph("DEM Copernicus/SRTM e INEC Censo 2022.", small_style),
         ],
         [
-            "Índice Final (R)",
-            f"{float(canton_row['risk_index']):.1f}",
+            "Exposición (E) → Índice (R)",
+            f"{float(canton_row['exposure_score']):.1f} → {float(canton_row['risk_index']):.1f}",
             "0.55H + 0.45√(H·E)",
             Paragraph(f"<b>Clasificación orientativa: {tier.upper()}.</b>", small_style),
         ],
     ]
-    comp_tbl = Table(comp_data, colWidths=[1.75 * inch, 0.85 * inch, 1.3 * inch, 3.4 * inch])
+    comp_tbl = Table(comp_data, colWidths=[1.85 * inch, 1.05 * inch, 1.25 * inch, 3.15 * inch])
     comp_tbl.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                ("FONTSIZE", (0, 0), (-1, -1), 6.9),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f8fafc")]),
                 ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#e2e8f0")),
                 ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+                ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#cbd5e1")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 3.8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 3.8),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.0),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ]
         )
     )
     elements.append(comp_tbl)
-    elements.append(Spacer(1, 4))
+    elements.append(Spacer(1, 3.0))
 
     elements.append(
         Paragraph(
-            f"<b>Fuentes y limitaciones:</b> {PREVENTIVE_DISCLAIMER}. Índices ENSO NOAA CPC "
-            "(ERSSTv6/v5); estaciones INAMHI/WMO (GHCN-Daily) y respaldo CHIRPS v2 (WFP/HDX, "
-            "1981–presente); límites HDX OCHA COD-AB (IGM/INEC, 221 cantones base 2022 + 3 ZND); "
-            "INEC Censo 2022 y DEM Copernicus/SRTM (Open-Meteo). <b>NO simula inundaciones, "
-            "deslizamientos ni caudales</b> y <b>NO reemplaza</b> avisos oficiales de "
-            f"<b>INAMHI ({INAMHI_ALERTS_URL}), SNGR, ERFEN ni ECU 911</b>.",
+            f"<b>Fuentes y limitaciones:</b> {PREVENTIVE_DISCLAIMER}. Estado oficial: "
+            f"{oa['status_label']}. Índices ENSO NOAA CPC; estaciones INAMHI/WMO (GHCN-Daily) "
+            "y CHIRPS v2 (WFP/HDX, 1981–presente; transición planificada a CHIRPS v3); límites "
+            "HDX COD-AB (221 cantones base 2022 + 3 ZND); INEC Censo 2022 y DEM. "
+            "<b>NO simula inundaciones, deslizamientos ni caudales</b> y <b>NO sustituye</b> "
+            f"avisos oficiales de <b>INAMHI ({INAMHI_ALERTS_URL}), SNGR, ERFEN ni ECU 911</b>.",
             footer_style,
         )
     )
-    elements.append(Spacer(1, 2.5))
+    elements.append(Spacer(1, 2.0))
     escaped_url = html_escape(share_url, quote=True)
     elements.append(
         Paragraph(
-            "Alerta Niño EC · Actualización automática Lun/Jue 07:00 ECT · Licencia MIT<br/>"
+            f"Alerta Niño EC · Lun/Jue 07:00 ECT · Últ. verificación protocolos: "
+            f"{LAST_PROTOCOL_VERIFIED_DATE} · Licencia MIT<br/>"
             f'Enlace al escenario exacto: <link href="{escaped_url}" color="#0c4a6e">'
             f"{escaped_url}</link>",
             footer_style,
@@ -921,6 +1005,14 @@ def generate_canton_pdf_report(
     model_col: str = "pred_ens_mm",
     backtest_df: pd.DataFrame | None = None,
     profile: str = "hogar",
+    *,
+    stage: str = "preparacion",
+    exposicion: str = "auto",
+    entorno: str = "auto",
+    vista: str = "completa",
+    freshness_meta: dict[str, Any] | None = None,
+    official_alerts_meta: dict[str, Any] | None = None,
+    locality_note: str | None = None,
 ) -> bytes:
     """Generate a polished 2-page PDF bulletin for one Ecuadorian canton.
 
@@ -931,6 +1023,13 @@ def generate_canton_pdf_report(
         model_col: Forecast column name in ``prov_forecasts`` / ``backtest_df``.
         backtest_df: Optional historical backtest DataFrame for held-out event charts.
         profile: Sector profile key encoded into the canonical share URL footer.
+        stage: Action stage (``preparacion``, ``evento``, or ``recuperacion``).
+        exposicion: Exposure override (``auto``, ``zona_baja``, or ``ladera``).
+        entorno: Environment override (``auto``, ``urbano``, or ``rural``).
+        vista: View mode encoded into the canonical share URL footer.
+        freshness_meta: Optional freshness report dictionary for stale feed warnings.
+        official_alerts_meta: Optional validated official alerts status dictionary.
+        locality_note: Optional sub-cantonal locality label (e.g. ``Pechiche / Chanduy``).
 
     Returns:
         Raw PDF bytes ready for saving or downloading.
@@ -952,6 +1051,13 @@ def generate_canton_pdf_report(
         model_col=model_col,
         backtest_df=backtest_df,
         profile=profile,
+        stage=stage,
+        exposicion=exposicion,
+        entorno=entorno,
+        vista=vista,
+        freshness_meta=freshness_meta,
+        official_alerts_meta=official_alerts_meta,
+        locality_note=locality_note,
     )
     doc.build(elements)
     buf.seek(0)

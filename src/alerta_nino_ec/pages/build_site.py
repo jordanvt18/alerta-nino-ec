@@ -15,15 +15,51 @@ import geopandas as gpd
 import pandas as pd
 
 from alerta_nino_ec.config import DEFAULT_PATHS, RISK_COLORS, TEST_EVENT_WINDOWS, ProjectPaths
+from alerta_nino_ec.data.chirps_v3_migration import evaluate_data_freshness
+from alerta_nino_ec.pages.action_guide_data import (
+    ACTION_GUIDE_V2,
+    EXTENDED_SAFETY_DISCLAIMER,
+    INAMHI_ALERTS_URL,
+    LAST_PROTOCOL_VERIFIED_DATE,
+    LOCALITY_ALIASES,
+    OFFICIAL_ALERTS_STATUS,
+    OFFICIAL_SOURCES,
+    PREVENTIVE_DISCLAIMER,
+    VALID_ENVIRONMENTS,
+    VALID_EXPOSURES,
+    VALID_STAGES,
+    VALID_VIEWS,
+    resolve_action_guide,
+    validate_official_alerts_status,
+)
+
+__all__ = [
+    "ACTION_GUIDE_V2",
+    "ACTION_PROFILES",
+    "EMERGENCY_CONTACTS",
+    "EXTENDED_SAFETY_DISCLAIMER",
+    "INAMHI_ALERTS_URL",
+    "LAST_PROTOCOL_VERIFIED_DATE",
+    "LOCALITY_ALIASES",
+    "OFFICIAL_ALERTS_STATUS",
+    "OFFICIAL_SOURCES",
+    "PAGES_URL",
+    "PREVENTIVE_DISCLAIMER",
+    "REPO_URL",
+    "VALID_ENVIRONMENTS",
+    "VALID_EXPOSURES",
+    "VALID_STAGES",
+    "VALID_VIEWS",
+    "build_github_pages",
+    "build_share_url",
+    "resolve_action_guide",
+    "validate_official_alerts_status",
+]
 
 logger = logging.getLogger(__name__)
 
 REPO_URL = "https://github.com/jordanvt18/alerta-nino-ec"
 PAGES_URL = "https://jordanvt18.github.io/alerta-nino-ec/"
-PREVENTIVE_DISCLAIMER = (
-    "Índice preventivo orientativo; no es una alerta oficial ni una orden de evacuación"
-)
-INAMHI_ALERTS_URL = "https://servicios.inamhi.gob.ec/alertas/"
 SCHEDULE_LABEL = "Lunes y Jueves · 07:00 hora Ecuador (12:00 UTC)"
 TEMPLATE_PATH = Path(__file__).with_name("template.html")
 
@@ -47,6 +83,7 @@ EMERGENCY_CONTACTS: list[dict[str, str]] = [
         "name": "ECU 911",
         "role": "Emergencias inmediatas (inundaciones, rescates, deslizamientos, salud)",
         "contact": "Llama al 911 (24/7, gratuito)",
+        "tel": "911",
         "url": "https://www.ecu911.gob.ec/",
     },
     {
@@ -57,7 +94,7 @@ EMERGENCY_CONTACTS: list[dict[str, str]] = [
     },
     {
         "name": "INAMHI",
-        "role": "Pronósticos diarios del tiempo, avisos de lluvias intensas y crecidas",
+        "role": "Pronósticos diarios (24–72 h), avisos de lluvias intensas y crecidas",
         "contact": "Alertas y boletines oficiales",
         "url": INAMHI_ALERTS_URL,
     },
@@ -74,6 +111,15 @@ EMERGENCY_CONTACTS: list[dict[str, str]] = [
         ),
         "contact": "Atención rural y agrícola",
         "url": "https://www.agricultura.gob.ec/",
+    },
+    {
+        "name": "Ministerio de Educación del Ecuador",
+        "role": (
+            "Disposiciones oficiales sobre continuidad educativa, virtualidad o suspensión "
+            "preventiva de clases"
+        ),
+        "contact": "Comunicados educativos oficiales",
+        "url": "https://educacion.gob.ec/",
     },
 ]
 
@@ -235,8 +281,8 @@ ACTION_PROFILES: dict[str, dict[str, Any]] = {
             "Rojo": {
                 "baja": [
                     (
-                        "Prioriza salvar al ganado, equipos esenciales y la seguridad de los "
-                        "trabajadores."
+                        "Prioriza primero la seguridad de las personas y trabajadores; luego "
+                        "resguarda ganado y equipos en zonas altas."
                     ),
                     (
                         "Adelanta cosecha comercial si es posible y documenta pérdidas para seguro "
@@ -492,8 +538,18 @@ def build_share_url(
     evento: str | None = None,
     modelo: str | None = None,
     base_url: str = PAGES_URL,
+    *,
+    etapa: str | None = None,
+    exposicion: str | None = None,
+    entorno: str | None = None,
+    vista: str | None = None,
 ) -> str:
-    """Build canonical shareable URL matching frontend ``URLSearchParams`` order."""
+    """Build canonical shareable URL matching frontend ``URLSearchParams`` order.
+
+    Default calls emit the exact 5-key schema (``canton``, ``perfil``, ``modo``,
+    ``horizonte|evento``, ``modelo``). Citizen Action v2 parameters are appended
+    only when explicitly non-default and valid.
+    """
     safe_perfil = perfil if perfil in ACTION_PROFILES else "hogar"
     safe_mode = mode if mode in {"operational", "event"} else "operational"
     params: list[tuple[str, str]] = [
@@ -510,6 +566,16 @@ def build_share_url(
         params.append(("horizonte", safe_horizon))
     safe_model = modelo or "Ensemble (GB + TFT)"
     params.append(("modelo", safe_model))
+
+    if safe_mode == "operational" and etapa in VALID_STAGES and etapa != "preparacion":
+        params.append(("etapa", etapa))
+    if exposicion in VALID_EXPOSURES and exposicion != "auto":
+        params.append(("exposicion", exposicion))
+    if entorno in VALID_ENVIRONMENTS and entorno != "auto":
+        params.append(("entorno", entorno))
+    if vista in VALID_VIEWS and vista != "completa":
+        params.append(("vista", vista))
+
     clean_base = base_url.split("?", 1)[0]
     return f"{clean_base}?{urlencode(params, quote_via=quote_plus)}"
 
@@ -610,8 +676,78 @@ def _build_site_payload(
         else latest_enso
     )
 
+    gen_ts_str = generated_at_utc or datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    ref_utc_dt: datetime | None = None
+    if generated_at_utc:
+        try:
+            ref_utc_dt = datetime.fromisoformat(generated_at_utc.replace(" UTC", "+00:00").strip())
+            if ref_utc_dt.tzinfo is None:
+                ref_utc_dt = ref_utc_dt.replace(tzinfo=UTC)
+        except ValueError:
+            ref_utc_dt = None
+
+    enso_obs_date = pd.to_datetime(latest_enso["date"]).strftime("%Y-%m-%d")
+    enso_n12_date = pd.to_datetime(latest_n12["date"]).strftime("%Y-%m-%d")
+    chirps_max_dt = pd.to_datetime(prov_df["date"]).max() if not prov_df.empty else None
+    chirps_obs_date = chirps_max_dt.strftime("%Y-%m-%d") if chirps_max_dt is not None else None
+    chirps_obs_label = _format_month_es(chirps_max_dt) if chirps_max_dt is not None else None
+    chirps_is_prelim = (
+        bool(
+            (
+                prov_df.loc[pd.to_datetime(prov_df["date"]) == chirps_max_dt, "version"] == "prelim"
+            ).any()
+        )
+        if chirps_max_dt is not None and "version" in prov_df.columns
+        else None
+    )
+    origin_dt = pd.to_datetime(op_fc["origin_date"]).max() if not op_fc.empty else None
+    origin_date_str = origin_dt.strftime("%Y-%m-%d") if origin_dt is not None else None
+    origin_label_str = _format_month_es(origin_dt) if origin_dt is not None else None
+
+    fc_window_labels: dict[str, str] = {}
+    validity_window: dict[str, str | None] = {
+        "start_date": None,
+        "end_date": None,
+        "label": None,
+        "peak_1_3m_label": None,
+    }
+    if not op_fc.empty and "target_date" in op_fc.columns:
+        h_dates = (
+            op_fc.assign(_td=pd.to_datetime(op_fc["target_date"]))
+            .groupby("horizon")["_td"]
+            .max()
+            .sort_index()
+        )
+        for h_val, td in h_dates.items():
+            fc_window_labels[f"h={int(h_val)}"] = _format_month_es(td)
+        if not h_dates.empty:
+            first_td = h_dates.iloc[0]
+            last_td = h_dates.iloc[-1]
+            p3_td = h_dates.get(3, last_td)
+            p13_lbl = f"{_format_month_es(first_td)} – {_format_month_es(p3_td)}"
+            full_lbl = f"{_format_month_es(first_td)} – {_format_month_es(last_td)}"
+            fc_window_labels["peak_1_3m"] = p13_lbl
+            fc_window_labels["peak_1_6m"] = full_lbl
+            validity_window = {
+                "start_date": first_td.strftime("%Y-%m-%d"),
+                "end_date": last_td.strftime("%Y-%m-%d"),
+                "label": full_lbl,
+                "peak_1_3m_label": p13_lbl,
+            }
+
+    freshness_report = evaluate_data_freshness(
+        enso_obs_date=enso_obs_date,
+        chirps_obs_date=chirps_obs_date,
+        forecast_origin_date=origin_date_str,
+        generated_at_utc=gen_ts_str,
+        official_alerts_checked_at_utc=None,
+        chirps_is_preliminary=chirps_is_prelim,
+        reference_utc=ref_utc_dt,
+    )
+    official_alerts_payload = validate_official_alerts_status(OFFICIAL_ALERTS_STATUS)
+
     meta: dict[str, Any] = {
-        "generated_at_utc": generated_at_utc or datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+        "generated_at_utc": gen_ts_str,
         "latest_enso_date": pd.to_datetime(latest_enso["date"]).strftime("%Y-%m"),
         "latest_enso_label": _format_month_es(latest_enso["date"]),
         "latest_oni": _clean_num(latest_enso.get("oni"), 2),
@@ -619,18 +755,35 @@ def _build_site_payload(
         "latest_nino12": _clean_num(latest_n12.get("nino12_anom"), 2),
         "oni_phase": str(latest_enso.get("oni_phase", "Neutral")),
         "oni_intensity": str(latest_enso.get("oni_intensity", "Neutral")),
-        "origin_date": pd.to_datetime(op_fc["origin_date"]).max().strftime("%Y-%m-%d")
-        if not op_fc.empty
-        else None,
+        "origin_date": origin_date_str,
         "repo_url": REPO_URL,
         "pages_url": PAGES_URL,
         "disclaimer": PREVENTIVE_DISCLAIMER,
+        "extended_disclaimer": EXTENDED_SAFETY_DISCLAIMER,
+        "last_protocol_verified_date": LAST_PROTOCOL_VERIFIED_DATE,
         "inamhi_alerts_url": INAMHI_ALERTS_URL,
         "schedule_label": SCHEDULE_LABEL,
         "actions_url": f"{REPO_URL}/actions/workflows/weekly-update.yml",
         "ci_url": f"{REPO_URL}/actions",
         "risk_colors": RISK_COLORS,
         "national_summary": _build_national_summary(risk_op, latest_enso),
+        "dates": {
+            "enso_observation_date": enso_obs_date,
+            "enso_observation_label": _format_month_es(latest_enso["date"]),
+            "enso_nino12_observation_date": enso_n12_date,
+            "chirps_observation_date": chirps_obs_date,
+            "chirps_observation_label": chirps_obs_label,
+            "chirps_is_preliminary": chirps_is_prelim,
+            "chirps_dataset_version": "chirps-v2.0",
+            "forecast_origin_date": origin_date_str,
+            "forecast_origin_label": origin_label_str,
+            "generated_at_utc": gen_ts_str,
+            "official_alerts_checked_at_utc": official_alerts_payload["checked_at_utc"],
+            "validity_window": validity_window,
+            "forecast_window_labels": fc_window_labels,
+        },
+        "freshness": freshness_report.to_dict(),
+        "official_alerts": official_alerts_payload,
     }
 
     enso_payload: dict[str, Any] = {
@@ -714,6 +867,13 @@ def _build_site_payload(
     base_cantons = risk_op.drop_duplicates("pcode").sort_values("pcode")
     cantons_payload: dict[str, dict[str, Any]] = {}
     for _, r in base_cantons.iterrows():
+        elev_m = float(r["elevation_mean_m"])
+        dens_v = float(r["pop_density_hab_km2"])
+        is_znd = (
+            bool(r["is_znd"])
+            if "is_znd" in r.index and pd.notna(r["is_znd"])
+            else (str(r["canton"]).startswith("ZND") or str(r["pcode"]).endswith("90"))
+        )
         cantons_payload[str(r["pcode"])] = {
             "pcode": str(r["pcode"]),
             "canton": str(r["canton"]),
@@ -727,6 +887,9 @@ def _build_site_payload(
             "density_score": _clean_num(r["density_score"], 1),
             "exposure_score": _clean_num(r["exposure_score"], 1),
             "canton_wet_ratio": _clean_num(r["canton_wet_ratio"], 3),
+            "is_znd": is_znd,
+            "default_exposicion": "zona_baja" if elev_m < 300.0 else "ladera",
+            "default_entorno": "urbano" if (not is_znd and dens_v >= 150.0) else "rural",
         }
 
     def _pack_risk_record(row: pd.Series) -> list[Any]:
@@ -815,6 +978,9 @@ def _build_site_payload(
     return {
         "meta": meta,
         "action_profiles": ACTION_PROFILES,
+        "action_guide_v2": ACTION_GUIDE_V2,
+        "official_sources": OFFICIAL_SOURCES,
+        "locality_aliases": LOCALITY_ALIASES,
         "emergency_contacts": EMERGENCY_CONTACTS,
         "enso": enso_payload,
         "provinces": provinces_payload,

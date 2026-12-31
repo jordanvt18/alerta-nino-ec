@@ -55,8 +55,17 @@ def update_manifest(
     local_path: Path,
     extra_meta: dict[str, Any] | None = None,
     manifest_path: Path | None = None,
+    *,
+    dataset_version: str | None = None,
+    source_product: str | None = None,
+    snapshot_sha256: str | None = None,
+    is_preliminary: bool | None = None,
+    observation_end_date: str | None = None,
 ) -> dict[str, Any]:
     """Record or update a dataset entry atomically with SHA-256 checksum.
+
+    Supports additive ``schema_version = "1.1"`` versioning metadata while
+    reading existing ``"1.0"`` manifests seamlessly.
 
     Args:
         dataset_key: Unique logical key (e.g. ``noaa_oni`` or ``chirps_subnat``).
@@ -64,6 +73,11 @@ def update_manifest(
         local_path: Local file path on disk (hashed for versioning).
         extra_meta: Optional dictionary of additional provenance metadata.
         manifest_path: Optional override path for the manifest JSON.
+        dataset_version: Optional explicit version tag (e.g. ``chirps-v2.0``).
+        source_product: Optional upstream product identifier.
+        snapshot_sha256: Optional SHA-256 digest of a preserved rollback snapshot.
+        is_preliminary: Optional flag indicating preliminary observations.
+        observation_end_date: Optional ISO date of latest observation period.
 
     Returns:
         Updated manifest dictionary.
@@ -86,6 +100,22 @@ def update_manifest(
     }
     if extra_meta:
         entry.update(extra_meta)
+
+    version_fields = {
+        "dataset_version": dataset_version,
+        "source_product": source_product,
+        "snapshot_sha256": snapshot_sha256,
+        "is_preliminary": is_preliminary,
+        "observation_end_date": observation_end_date,
+    }
+    has_v11_meta = False
+    for key, val in version_fields.items():
+        if val is not None:
+            entry[key] = val
+            has_v11_meta = True
+
+    if has_v11_meta:
+        manifest["schema_version"] = "1.1"
 
     manifest["datasets"][dataset_key] = entry
     manifest["updated_at_utc"] = now
