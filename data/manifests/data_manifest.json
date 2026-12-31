@@ -44,19 +44,23 @@
       "source_url": "https://raw.githubusercontent.com/jordanvt18/riesgo-sismico-ecuador/main/data/raw/censo2022_poblacion_canton.csv"
     },
     "chirps_subnat_raw": {
-      "downloaded_at_utc": "2026-12-28T21:57:00.627920+00:00",
+      "dataset_version": "chirps-v2.0",
+      "downloaded_at_utc": "2026-12-31T19:28:32.399240+00:00",
       "inamhi_ckan_probe": {
         "error": "Client error '403 Forbidden' for url 'https://www.datosabiertos.gob.ec/api/3/action/package_show?id=precipitacion-total-mensual'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
         "reachable": false
       },
+      "is_preliminary": false,
       "local_path": "data/raw/chirps/ecu-rainfall-subnat-full.csv",
+      "observation_end_date": "2026-11-01",
       "provider": "CHIRPS v2 via WFP/HDX",
-      "sha256": "79baef7b947e070efad625c30164f787b4629bb1a65675e5ef1901ffb9e09f93",
-      "size_bytes": 48939818,
+      "sha256": "88d02a20b596ae2a7067ffbce1f477b2481247d30399eef963c631a086015290",
+      "size_bytes": 48939037,
+      "source_product": "CHIRPS-v2.0-WFP-HDX-dekadal",
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv"
     },
     "enso_processed": {
-      "downloaded_at_utc": "2026-12-28T21:56:44.688260+00:00",
+      "downloaded_at_utc": "2026-12-31T19:28:20.161128+00:00",
       "end_date": "2026-11-01",
       "latest_oni": 2.73,
       "latest_roni": 2.15,
@@ -68,7 +72,7 @@
       "start_date": "1950-01-01"
     },
     "inamhi_ghcn_monthly": {
-      "downloaded_at_utc": "2026-12-28T21:56:57.676405+00:00",
+      "downloaded_at_utc": "2026-12-31T19:28:30.526843+00:00",
       "inamhi_ckan_probe": {
         "error": "Client error '403 Forbidden' for url 'https://www.datosabiertos.gob.ec/api/3/action/package_show?id=precipitacion-total-mensual'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403",
         "reachable": false
@@ -83,7 +87,7 @@
       "stations_with_prcp": 15
     },
     "noaa_ersst5_nino": {
-      "downloaded_at_utc": "2026-12-28T21:56:44.509849+00:00",
+      "downloaded_at_utc": "2026-12-31T19:28:20.040777+00:00",
       "local_path": "data/raw/noaa/ersst5.nino.mth.91-20.ascii",
       "provider": "NOAA CPC",
       "sha256": "bedcd0683c07f7ccb2ae358a90cb39d57413dcc8881027e0c30a1811f6d58012",
@@ -91,7 +95,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/ersst5.nino.mth.91-20.ascii"
     },
     "noaa_oni": {
-      "downloaded_at_utc": "2026-12-28T21:56:44.035947+00:00",
+      "downloaded_at_utc": "2026-12-31T19:28:19.851789+00:00",
       "local_path": "data/raw/noaa/oni.ascii.txt",
       "provider": "NOAA CPC",
       "sha256": "437ecb9a1775e8954a4cb88abbf52d6f436077b0e3799c637228d364768c14e8",
@@ -99,7 +103,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt"
     },
     "noaa_rel_mthsst": {
-      "downloaded_at_utc": "2026-12-28T21:56:44.629731+00:00",
+      "downloaded_at_utc": "2026-12-31T19:28:20.089316+00:00",
       "local_path": "data/raw/noaa/rel_mthsst9120.txt",
       "provider": "NOAA CPC",
       "sha256": "b799fa05e5d95f220ef30f8d816c7bb7f278a3e3b1b298606f3a7b29d2a5e676",
@@ -107,7 +111,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/rel_mthsst9120.txt"
     },
     "noaa_roni": {
-      "downloaded_at_utc": "2026-12-28T21:56:44.155308+00:00",
+      "downloaded_at_utc": "2026-12-31T19:28:19.900070+00:00",
       "local_path": "data/raw/noaa/RONI.ascii.txt",
       "provider": "NOAA CPC",
       "sha256": "76abd371c18128cdb89e3fd2111ab112d76b0272d0b02209d1afae39769de61c",
@@ -115,7 +119,7 @@
       "source_url": "https://www.cpc.ncep.noaa.gov/data/indices/RONI.ascii.txt"
     },
     "noaa_sstoi": {
-      "downloaded_at_utc": "2026-12-28T21:56:44.388854+00:00",
+      "downloaded_at_utc": "2026-12-31T19:28:19.991163+00:00",
       "local_path": "data/raw/noaa/sstoi.indices",
       "provider": "NOAA CPC",
       "sha256": "9e562a689c1ae1ca81553f571b81b6056cf0a4db3859a70537d22eaf2536ddbc",
@@ -124,26 +128,34 @@
     },
     "precip_cantonal_monthly": {
       "cantons": 219,
-      "downloaded_at_utc": "2026-12-28T21:57:00.663949+00:00",
+      "dataset_version": "chirps-v2.0",
+      "downloaded_at_utc": "2026-12-31T19:28:32.438212+00:00",
       "end_date": "2026-11-01",
+      "is_preliminary": false,
       "local_path": "data/processed/precipitation_cantonal_monthly.parquet",
+      "observation_end_date": "2026-11-01",
       "provider": "CHIRPS v2 via WFP/HDX",
       "rows": 120669,
-      "sha256": "6b4e502cb4dca3994c8409cd6b545f5867093692bf821b6a618db69aecee7b29",
-      "size_bytes": 967730,
+      "sha256": "3d89ed9c93fb0c84f59c4265b3a4b0f5bb8aaff778b431d512c763fe15cf42ad",
+      "size_bytes": 967603,
+      "source_product": "CHIRPS-v2.0-WFP-HDX-dekadal",
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv",
       "start_date": "1981-01-01"
     },
     "precip_provincial_monthly": {
-      "downloaded_at_utc": "2026-12-28T21:57:00.661820+00:00",
+      "dataset_version": "chirps-v2.0",
+      "downloaded_at_utc": "2026-12-31T19:28:32.435657+00:00",
       "end_date": "2026-11-01",
+      "is_preliminary": false,
       "local_path": "data/processed/precipitation_provincial_monthly.parquet",
+      "observation_end_date": "2026-11-01",
       "parquet_partitions": 1104,
       "provider": "CHIRPS v2 via WFP/HDX",
       "provinces": 24,
       "rows": 13224,
-      "sha256": "8c326c7bc43b2a40ec98b15ac9de49d71fe2846e38c9bed22de792c33fe85812",
-      "size_bytes": 149137,
+      "sha256": "8e101744b63574cf8a90cceb7402103dd95fa8ae12a90c2c4b447e2b6a19b092",
+      "size_bytes": 149564,
+      "source_product": "CHIRPS-v2.0-WFP-HDX-dekadal",
       "source_url": "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv",
       "start_date": "1981-01-01"
     },
@@ -160,6 +172,6 @@
       "source_url": "https://data.humdata.org/dataset/ab3c7592-3b0c-41cd-999a-2919a6b243f2/resource/51ef1668-c404-4473-b994-ca6696344526/download/ecu_admin_boundaries.geojson.zip"
     }
   },
-  "schema_version": "1.0",
-  "updated_at_utc": "2026-12-28T21:57:00.663949+00:00"
+  "schema_version": "1.1",
+  "updated_at_utc": "2026-12-31T19:28:32.438212+00:00"
 }
