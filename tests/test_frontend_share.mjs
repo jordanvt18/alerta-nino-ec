@@ -592,6 +592,7 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
     "ctrl-period": makeMockElement("ctrl-period", "peak_1_3m"),
     "ctrl-region": makeMockElement("ctrl-region", "Todas"),
     "ctrl-prov": makeMockElement("ctrl-prov", "Todas"),
+    "ctrl-canton": makeMockElement("ctrl-canton", "Todos"),
     "ctrl-search": makeMockElement("ctrl-search", ""),
     "canton-datalist": makeMockElement("canton-datalist", ""),
     "btn-copy": makeMockElement("btn-copy", "📋 Copiar resumen"),
@@ -599,6 +600,7 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
     "btn-pdf": makeMockElement("btn-pdf", "📄 Descargar Guía PDF"),
     "btn-wa": makeMockElement("btn-wa", ""),
     "btn-gps": makeMockElement("btn-gps", ""),
+    "btn-reset-filters": makeMockElement("btn-reset-filters", ""),
     "btn-ecu-cont": makeMockElement("btn-ecu-cont", ""),
     "btn-galapagos": makeMockElement("btn-galapagos", ""),
     "btn-back-operational": makeMockElement("btn-back-operational", ""),
@@ -815,7 +817,42 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
       jspdf: { jsPDF: MockJsPDF },
     },
     L: fixtureOpts.noHeavyLibs ? undefined : (() => {
+      const makeBounds = (sw = [-2.2, -80.0], ne = [-2.0, -79.8]) => {
+        const b = {
+          sw: [...sw],
+          ne: [...ne],
+          extended: 0,
+          getSouthWest: () => [...b.sw],
+          getNorthEast: () => [...b.ne],
+          getCenter: () => ({ lat: (b.sw[0] + b.ne[0]) / 2, lng: (b.sw[1] + b.ne[1]) / 2 }),
+          contains: () => true,
+          extend(other) {
+            if (other && other.sw && other.ne) {
+              b.sw[0] = Math.min(b.sw[0], other.sw[0]);
+              b.sw[1] = Math.min(b.sw[1], other.sw[1]);
+              b.ne[0] = Math.max(b.ne[0], other.ne[0]);
+              b.ne[1] = Math.max(b.ne[1], other.ne[1]);
+            }
+            b.extended += 1;
+            return b;
+          },
+        };
+        return b;
+      };
+      const boundsFromGeom = (geom) => {
+        const ring = geom && geom.coordinates && geom.coordinates[0];
+        if (!Array.isArray(ring) || !ring.length) return makeBounds();
+        let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+        ring.forEach(([lng, lat]) => {
+          minLat = Math.min(minLat, lat);
+          maxLat = Math.max(maxLat, lat);
+          minLng = Math.min(minLng, lng);
+          maxLng = Math.max(maxLng, lng);
+        });
+        return makeBounds([minLat, minLng], [maxLat, maxLng]);
+      };
       const makeLayer = (kind, extra = {}) => {
+        const layerBounds = extra.bounds || makeBounds();
         const layer = {
           kind,
           ...extra,
@@ -836,16 +873,12 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
           trigger(ev) {
             (layer._handlers[ev] || []).forEach((fn) => fn());
           },
-          getBounds() {
-            return {
-              getCenter: () => ({ lat: -2.18, lng: -79.89 }),
-              contains: () => true,
-            };
-          },
+          getBounds: () => layerBounds,
         };
         return layer;
       };
       return {
+        latLngBounds: (sw, ne) => makeBounds(sw, ne),
         DomUtil: {
           create: (tag, cls) => {
             const el = makeMockElement(tag);
@@ -915,6 +948,7 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
           const featureLayers = ((geoData && geoData.features) || []).map((feat) => {
             const fl = makeLayer("feature", {
               feature: feat,
+              bounds: boundsFromGeom(feat.geometry),
               style: typeof opts.style === "function" ? opts.style(feat) : opts.style,
               pane: opts.pane,
               interactive: opts.interactive,
@@ -1539,5 +1573,91 @@ test("initMap configures roads view, custom panes, independent cantons layer fal
   vm.runInNewContext(`MAP = null; setupControls(); readUrlState(); initMap(); refreshAll(false);`, qCtx.sandbox);
   assert.equal(vm.runInNewContext(`MAP`, qCtx.sandbox), null);
 });
+
+test("cascading region/province/canton filters, auto-zoom on selection/click, and Reset Filters button", () => {
+  const ctx = createSandbox();
+  vm.runInNewContext(
+    `GEO = {
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: { pcode: "EC0901", canton: "Guayaquil", provincia: "Guayas", region: "Costa" }, geometry: { type: "Polygon", coordinates: [[[-80.1,-2.3],[-79.8,-2.3],[-79.8,-2.0],[-80.1,-2.0],[-80.1,-2.3]]] } },
+        { type: "Feature", properties: { pcode: "EC0907", canton: "Durán", provincia: "Guayas", region: "Costa" }, geometry: { type: "Polygon", coordinates: [[[-79.85,-2.25],[-79.7,-2.25],[-79.7,-2.1],[-79.85,-2.1],[-79.85,-2.25]]] } },
+        { type: "Feature", properties: { pcode: "EC0101", canton: "Cuenca", provincia: "Azuay", region: "Sierra" }, geometry: { type: "Polygon", coordinates: [[[-79.1,-3.0],[-78.8,-3.0],[-78.8,-2.7],[-79.1,-2.7],[-79.1,-3.0]]] } }
+      ]
+    };
+    setupControls(); readUrlState(); initMap(); refreshAll(false);`,
+    ctx.sandbox,
+  );
+
+  // 1. Cascading region -> province -> canton
+  ctx.elements["ctrl-region"].value = "Sierra";
+  ctx.elements["ctrl-region"].trigger("change");
+  const sierraProvs = ctx.elements["ctrl-prov"].options.map((o) => o.value);
+  assert.ok(sierraProvs.includes("Azuay"));
+  assert.ok(!sierraProvs.includes("Guayas"));
+  assert.equal(vm.runInNewContext(`MAP.lastFitBounds.fo.maxZoom`, ctx.sandbox), 10);
+
+  // 2. Selecting province zooms in (maxZoom 10) and narrows canton dropdown
+  ctx.elements["ctrl-region"].value = "Todas";
+  ctx.elements["ctrl-region"].trigger("change");
+  ctx.elements["ctrl-prov"].value = "Guayas";
+  ctx.elements["ctrl-prov"].trigger("change");
+  const guayasCantons = ctx.elements["ctrl-canton"].options.map((o) => o.value);
+  assert.ok(guayasCantons.includes("EC0901"));
+  assert.ok(guayasCantons.includes("EC0907"));
+  assert.ok(!guayasCantons.includes("EC0101"));
+  assert.equal(vm.runInNewContext(`MAP.lastFitBounds.fo.maxZoom`, ctx.sandbox), 10);
+  assert.ok(vm.runInNewContext(`MAP.lastFitBounds.b.extended >= 1`, ctx.sandbox));
+
+  // 3. Selecting canton zooms tightly (maxZoom 11), updates SELECTED_PCODE, and filters top table
+  ctx.elements["ctrl-canton"].value = "EC0907";
+  ctx.elements["ctrl-canton"].trigger("change");
+  assert.equal(vm.runInNewContext(`SELECTED_PCODE`, ctx.sandbox), "EC0907");
+  assert.equal(vm.runInNewContext(`MAP.lastFitBounds.fo.maxZoom`, ctx.sandbox), 11);
+  assert.deepEqual(
+    vm.runInNewContext(`MAP.lastFitBounds.b.sw`, ctx.sandbox),
+    [-2.25, -79.85],
+  );
+  const topHtml = ctx.elements["top-table-body"].innerHTML;
+  assert.ok(topHtml.includes("EC0907"));
+  assert.ok(!topHtml.includes("EC0901"));
+
+  // 4. Clicking a canton directly on the map syncs province + canton filters and zooms in
+  vm.runInNewContext(
+    `GEO_LAYER.getLayers().find(l => l.feature.properties.pcode === "EC0101").trigger("click");`,
+    ctx.sandbox,
+  );
+  assert.equal(vm.runInNewContext(`SELECTED_PCODE`, ctx.sandbox), "EC0101");
+  assert.equal(ctx.elements["ctrl-prov"].value, "Azuay");
+  assert.equal(ctx.elements["ctrl-canton"].value, "EC0101");
+  assert.equal(vm.runInNewContext(`MAP.lastFitBounds.fo.maxZoom`, ctx.sandbox), 11);
+  assert.deepEqual(
+    vm.runInNewContext(`MAP.lastFitBounds.b.sw`, ctx.sandbox),
+    [-3.0, -79.1],
+  );
+
+  // 5. Dirty state + Restablecer filtros resets mode/period/model/geo/layers/view
+  ctx.elements["ctrl-mode"].value = "event";
+  ctx.elements["ctrl-search"].value = "Cuenca";
+  vm.runInNewContext(`setMapBase("satelite"); toggleMapLayer("risk");`, ctx.sandbox);
+  ctx.elements["btn-reset-filters"].trigger("click");
+  assert.equal(ctx.elements["ctrl-mode"].value, "operational");
+  assert.equal(ctx.elements["ctrl-period"].value, "peak_1_3m");
+  assert.equal(ctx.elements["ctrl-model"].value, "Ensemble (GB + TFT)");
+  assert.equal(ctx.elements["ctrl-region"].value, "Todas");
+  assert.equal(ctx.elements["ctrl-prov"].value, "Todas");
+  assert.equal(ctx.elements["ctrl-canton"].value, "Todos");
+  assert.equal(ctx.elements["ctrl-search"].value, "");
+  assert.equal(vm.runInNewContext(`MAP_BASE`, ctx.sandbox), "vias");
+  assert.deepEqual(
+    JSON.parse(vm.runInNewContext(`JSON.stringify(MAP_LAYERS)`, ctx.sandbox)),
+    { risk: true, cantons: true, roads: true },
+  );
+  assert.deepEqual(
+    JSON.parse(vm.runInNewContext(`JSON.stringify(MAP.lastView)`, ctx.sandbox)),
+    { center: [-1.65, -78.8], zoom: 7 },
+  );
+});
+
 
 

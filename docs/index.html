@@ -526,6 +526,12 @@
       background: var(--ocean); color: #fff; border-color: var(--ocean);
     }
     .map-pill-btn:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+    .btn-reset {
+      min-height: 44px; background: #fff; color: #7f1d1d;
+      border: 1.5px solid #b91c1c; font-weight: 800;
+    }
+    .btn-reset:hover { background: #fee2e2; border-color: #991b1b; }
+    .btn-reset:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
     .map-roads-note {
       margin: 0.45rem 0 0; padding: 0.5rem 0.7rem;
       background: #fffbeb; border: 1px solid #d97706; border-left: 4px solid #b45309;
@@ -904,10 +910,13 @@
           <section class="card" id="map-section" aria-labelledby="map-title">
             <div class="map-toolbar">
               <h2 style="margin:0;" id="map-title"><span aria-hidden="true">🗺️</span> Mapa Nacional de Riesgo por Cantón</h2>
-              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;" class="heavy-viz">
-                <button class="btn" id="btn-zoom-selected" type="button"><span aria-hidden="true">🎯</span> Mi cantón</button>
-                <button class="btn" id="btn-ecu-cont" type="button">Ecuador Continental</button>
-                <button class="btn" id="btn-galapagos" type="button">Galápagos</button>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <button class="btn btn-reset" id="btn-reset-filters" type="button"><span aria-hidden="true">↺</span> Restablecer filtros</button>
+                <div style="display:flex;gap:0.4rem;flex-wrap:wrap;" class="heavy-viz">
+                  <button class="btn" id="btn-zoom-selected" type="button"><span aria-hidden="true">🎯</span> Mi cantón</button>
+                  <button class="btn" id="btn-ecu-cont" type="button">Ecuador Continental</button>
+                  <button class="btn" id="btn-galapagos" type="button">Galápagos</button>
+                </div>
               </div>
             </div>
             <div class="controls">
@@ -934,6 +943,11 @@
               </label>
               <label class="ctrl">Provincia
                 <select id="ctrl-prov"></select>
+              </label>
+              <label class="ctrl">Cantón
+                <select id="ctrl-canton">
+                  <option value="Todos">Todos</option>
+                </select>
               </label>
             </div>
             <div class="map-layers-bar heavy-viz" id="map-layers-bar">
@@ -1247,6 +1261,7 @@ let CANTON_BOUNDARY_LAYER = null;
 let CANTON_LABEL_LAYER = null;
 let LAST_SELECTED_BOUNDS = null;
 let LAST_ALLOWED_SET = null;
+let PCODE_BOUNDS_CACHE = {};
 let SELECTED_PCODE = "EC0901";
 let ACTIVE_PROFILE = "hogar";
 let ACTIVE_STAGE = "preparacion";
@@ -1910,11 +1925,78 @@ function applyWindowFilter() {
   });
 }
 
+function populateGeoFilterOptions(preferredProv = null, preferredCanton = null) {
+  const regionEl = document.getElementById("ctrl-region");
+  const provEl = document.getElementById("ctrl-prov");
+  const cantonEl = document.getElementById("ctrl-canton");
+  if (!SITE || !SITE.cantons || !regionEl || !provEl) return;
+
+  const region = regionEl.value || "Todas";
+  const allCantons = Object.values(SITE.cantons);
+  const provCandidates = [...new Set(
+    allCantons
+      .filter(c => region === "Todas" || c.region === region)
+      .map(c => c.provincia)
+  )].sort((a, b) => a.localeCompare(b, "es"));
+
+  const targetProv = preferredProv !== null ? preferredProv : provEl.value;
+  provEl.innerHTML = '<option value="Todas">Todas</option>';
+  provCandidates.forEach(p => provEl.add(new Option(p, p)));
+  provEl.value = (targetProv && provCandidates.includes(targetProv)) ? targetProv : "Todas";
+
+  if (!cantonEl) return;
+  const activeProv = provEl.value || "Todas";
+  const cantonCandidates = allCantons
+    .filter(c => (region === "Todas" || c.region === region) && (activeProv === "Todas" || c.provincia === activeProv))
+    .sort((a, b) => a.canton.localeCompare(b.canton, "es"));
+
+  const targetCanton = preferredCanton !== null ? preferredCanton : cantonEl.value;
+  cantonEl.innerHTML = '<option value="Todos">Todos</option>';
+  cantonCandidates.forEach(c => {
+    const lbl = activeProv !== "Todas" ? c.canton : `${c.canton} (${c.provincia})`;
+    cantonEl.add(new Option(lbl, c.pcode));
+  });
+  cantonEl.value = (targetCanton && cantonCandidates.some(c => c.pcode === targetCanton)) ? targetCanton : "Todos";
+}
+
+function syncGeoFiltersForCanton(pcode) {
+  const c = SITE && SITE.cantons && SITE.cantons[pcode];
+  if (!c) return;
+  const regionEl = document.getElementById("ctrl-region");
+  if (regionEl && regionEl.value !== "Todas" && regionEl.value !== c.region) {
+    regionEl.value = c.region;
+  }
+  populateGeoFilterOptions(c.provincia, pcode);
+}
+
+function resetMapFilters() {
+  const modeEl = document.getElementById("ctrl-mode");
+  if (modeEl) modeEl.value = "operational";
+  ACTIVE_STAGE = "preparacion";
+  populateModeSelectors("peak_1_3m", "Ensemble (GB + TFT)");
+
+  const regionEl = document.getElementById("ctrl-region");
+  if (regionEl) regionEl.value = "Todas";
+  populateGeoFilterOptions("Todas", "Todos");
+
+  const searchEl = document.getElementById("ctrl-search");
+  if (searchEl) searchEl.value = "";
+  ACTIVE_ALIAS_INFO = null;
+
+  const cantons = (SITE && SITE.cantons) || {};
+  SELECTED_PCODE = cantons.EC0901 ? "EC0901" : (Object.keys(cantons)[0] || "EC0901");
+
+  MAP_BASE = "vias";
+  MAP_LAYERS = { risk: true, cantons: true, roads: true };
+  applyMapBaseAndOverlays();
+  syncContextButtons();
+  refreshAll("ecuador");
+  announce("Filtros del mapa restablecidos a vista nacional operativa.");
+}
+
 function setupControls() {
   populateModeSelectors();
-  const selProv = document.getElementById("ctrl-prov");
-  selProv.innerHTML = '<option value="Todas">Todas</option>';
-  [...new Set(Object.values(SITE.cantons).map(c => c.provincia))].sort().forEach(p => selProv.add(new Option(p, p)));
+  populateGeoFilterOptions("Todas", "Todos");
 
   const dl = document.getElementById("canton-datalist");
   dl.innerHTML = "";
@@ -1947,9 +2029,32 @@ function setupControls() {
     }
     refreshAll(false);
   });
-  ["ctrl-region", "ctrl-prov"].forEach(id => {
-    document.getElementById(id).addEventListener("change", () => refreshAll(false));
+  document.getElementById("ctrl-region").addEventListener("change", () => {
+    populateGeoFilterOptions("Todas", "Todos");
+    refreshAll("filter");
   });
+  document.getElementById("ctrl-prov").addEventListener("change", () => {
+    populateGeoFilterOptions(document.getElementById("ctrl-prov").value, "Todos");
+    refreshAll("filter");
+  });
+  const cantonFilterEl = document.getElementById("ctrl-canton");
+  if (cantonFilterEl) {
+    cantonFilterEl.addEventListener("change", () => {
+      const val = cantonFilterEl.value;
+      if (val && val !== "Todos" && SITE.cantons[val]) {
+        SELECTED_PCODE = val;
+        ACTIVE_ALIAS_INFO = null;
+        syncGeoFiltersForCanton(val);
+        refreshAll("canton");
+        announce(`Mostrando ${SITE.cantons[val].canton}, ${SITE.cantons[val].provincia}`);
+      } else {
+        refreshAll("filter");
+      }
+    });
+  }
+
+  const resetBtn = document.getElementById("btn-reset-filters");
+  if (resetBtn) resetBtn.addEventListener("click", resetMapFilters);
 
   const backBtn = document.getElementById("btn-back-operational");
   if (backBtn) {
@@ -2003,8 +2108,8 @@ function setupControls() {
       SELECTED_PCODE = hit.canton.pcode;
       ACTIVE_ALIAS_INFO = hit.alias;
       document.getElementById("ctrl-region").value = "Todas";
-      document.getElementById("ctrl-prov").value = "Todas";
-      refreshAll(true);
+      syncGeoFiltersForCanton(SELECTED_PCODE);
+      refreshAll("canton");
       announce(hit.alias
         ? `Mostrando escala cantonal ${hit.canton.canton} para ${hit.alias.alias}`
         : `Mostrando ${hit.canton.canton}, ${hit.canton.provincia}`);
@@ -2022,8 +2127,8 @@ function setupControls() {
         ACTIVE_ALIAS_INFO = null;
         searchEl.value = `${hit.canton} (${hit.provincia})`;
         document.getElementById("ctrl-region").value = "Todas";
-        document.getElementById("ctrl-prov").value = "Todas";
-        refreshAll(true);
+        syncGeoFiltersForCanton(hit.pcode);
+        refreshAll("canton");
       }
     });
   });
@@ -2036,7 +2141,7 @@ function setupControls() {
       if (LAST_SELECTED_BOUNDS && typeof MAP.fitBounds === "function") {
         MAP.fitBounds(LAST_SELECTED_BOUNDS, { maxZoom: 11, padding: [28, 28] });
       } else {
-        refreshAll(true);
+        refreshAll("canton");
       }
     });
   }
@@ -2090,9 +2195,9 @@ async function locateUserCanton() {
       const c = SITE.cantons[SELECTED_PCODE];
       document.getElementById("ctrl-search").value = c ? `${c.canton} (${c.provincia})` : feat.properties.canton;
       document.getElementById("ctrl-region").value = "Todas";
-      document.getElementById("ctrl-prov").value = "Todas";
+      syncGeoFiltersForCanton(SELECTED_PCODE);
       msg.textContent = `Cantón detectado localmente: ${c ? c.canton : feat.properties.canton} (${c ? c.provincia : ""}).`;
-      refreshAll(true);
+      refreshAll("canton");
     } else {
       msg.textContent = "No se encontró tu ubicación dentro de Ecuador; escribe tu cantón en el buscador.";
     }
@@ -2208,7 +2313,10 @@ function updateCantonLabels() {
   const viewBounds = typeof MAP.getBounds === "function" ? MAP.getBounds() : null;
   const regionEl = document.getElementById("ctrl-region");
   const provEl = document.getElementById("ctrl-prov");
-  const filtered = (regionEl && regionEl.value !== "Todas") || (provEl && provEl.value !== "Todas");
+  const cantonEl = document.getElementById("ctrl-canton");
+  const filtered = (regionEl && regionEl.value !== "Todas")
+    || (provEl && provEl.value !== "Todas")
+    || (cantonEl && cantonEl.value && cantonEl.value !== "Todos");
   const group = L.layerGroup();
   const maxLabels = 60;
   let added = 0;
@@ -2353,7 +2461,7 @@ function buildPlainReason(sel, mode = "operational", eventKey = "") {
   return `Tendencia mensual bajo el promedio habitual, pero ${terrain}; mantén drenajes limpios y revisa avisos 24–72 h del INAMHI.`;
 }
 
-function refreshAll(zoomToSelected = false) {
+function refreshAll(zoomMode = false) {
   const riskMap = getActiveRiskMap();
   const state = getQueryState();
   const mode = state.modo;
@@ -2361,6 +2469,8 @@ function refreshAll(zoomToSelected = false) {
   const period = mode === "event" ? state.evento : state.horizonte;
   const region = document.getElementById("ctrl-region").value;
   const prov = document.getElementById("ctrl-prov").value;
+  const cantonEl = document.getElementById("ctrl-canton");
+  const cantonFilter = (cantonEl && cantonEl.value) ? cantonEl.value : "Todos";
 
   const rows = Object.keys(SITE.cantons)
     .map(pcode => {
@@ -2371,7 +2481,14 @@ function refreshAll(zoomToSelected = false) {
     .filter(x => x && (region === "Todas" || x.region === region) && (prov === "Todas" || x.provincia === prov))
     .sort((a, b) => b.risk - a.risk);
 
-  if (!rows.some(r => r.pcode === SELECTED_PCODE) && rows.length) SELECTED_PCODE = rows[0].pcode;
+  if (cantonFilter !== "Todos" && rows.some(r => r.pcode === cantonFilter)) {
+    SELECTED_PCODE = cantonFilter;
+  } else if (!rows.some(r => r.pcode === SELECTED_PCODE) && rows.length) {
+    SELECTED_PCODE = rows[0].pcode;
+  }
+  const tableRows = (cantonFilter !== "Todos")
+    ? rows.filter(r => r.pcode === cantonFilter)
+    : rows;
   syncUrlState();
 
   document.querySelectorAll(".chip").forEach(chip => {
@@ -2395,14 +2512,34 @@ function refreshAll(zoomToSelected = false) {
     if (CANTON_LABEL_LAYER && MAP.removeLayer) { MAP.removeLayer(CANTON_LABEL_LAYER); CANTON_LABEL_LAYER = null; }
 
     let targetLayer = null;
+    let filteredBounds = null;
+    const recordFeatureBounds = (pcode, layer) => {
+      if (typeof layer.getBounds !== "function") return;
+      const b = layer.getBounds();
+      if (!b) return;
+      PCODE_BOUNDS_CACHE[pcode] = b;
+      if (pcode === SELECTED_PCODE) {
+        targetLayer = layer;
+        LAST_SELECTED_BOUNDS = b;
+      }
+      if (allowedSet.has(pcode)) {
+        if (!filteredBounds) {
+          if (typeof L.latLngBounds === "function" && typeof b.getSouthWest === "function" && typeof b.getNorthEast === "function") {
+            filteredBounds = L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+          } else {
+            filteredBounds = b;
+          }
+        } else if (typeof filteredBounds.extend === "function") {
+          filteredBounds.extend(b);
+        }
+      }
+    };
+
     const dashMap = { Verde: "", Amarillo: "4 3", Naranja: "8 3 2 3", Rojo: "" };
     const bindCantonInteraction = (feat, layer) => {
       const pcode = feat.properties.pcode;
       const c = SITE.cantons[pcode], r = riskMap[pcode];
-      if (pcode === SELECTED_PCODE) {
-        targetLayer = layer;
-        if (typeof layer.getBounds === "function") LAST_SELECTED_BOUNDS = layer.getBounds();
-      }
+      recordFeatureBounds(pcode, layer);
       const levelLbl = mode === "event" ? `Índice histórico (${period})` : "Nivel preventivo";
       const rainLbl = mode === "event" ? "Anomalía pico" : "Lluvia extra";
       const tip = c && r
@@ -2410,7 +2547,12 @@ function refreshAll(zoomToSelected = false) {
         : escHtml(feat.properties.canton);
       if (typeof layer.bindTooltip === "function") layer.bindTooltip(tip, { sticky: true });
       if (typeof layer.on === "function") {
-        layer.on("click", () => { SELECTED_PCODE = pcode; ACTIVE_ALIAS_INFO = null; refreshAll(false); });
+        layer.on("click", () => {
+          SELECTED_PCODE = pcode;
+          ACTIVE_ALIAS_INFO = null;
+          syncGeoFiltersForCanton(pcode);
+          refreshAll("canton");
+        });
       }
     };
 
@@ -2460,22 +2602,32 @@ function refreshAll(zoomToSelected = false) {
           };
         },
         onEachFeature: (feat, layer) => {
-          if (feat.properties.pcode === SELECTED_PCODE && !targetLayer) {
-            targetLayer = layer;
-            if (typeof layer.getBounds === "function") LAST_SELECTED_BOUNDS = layer.getBounds();
-          }
+          const pcode = feat.properties.pcode;
+          if (!MAP_LAYERS.risk) recordFeatureBounds(pcode, layer);
           if (interactiveBoundary) bindCantonInteraction(feat, layer);
         }
       }).addTo(MAP);
       updateCantonLabels();
     }
 
-    if (zoomToSelected && targetLayer && typeof targetLayer.getBounds === "function" && typeof MAP.fitBounds === "function") {
-      MAP.fitBounds(targetLayer.getBounds(), { maxZoom: 10, padding: [26, 26] });
+    const effZoom = zoomMode === true ? "canton" : zoomMode;
+    const selBounds = LAST_SELECTED_BOUNDS || PCODE_BOUNDS_CACHE[SELECTED_PCODE] || (targetLayer && typeof targetLayer.getBounds === "function" ? targetLayer.getBounds() : null);
+    if (effZoom === "ecuador") {
+      if (typeof MAP.setView === "function") MAP.setView([-1.65, -78.8], 7);
+    } else if (effZoom === "canton" && selBounds && typeof MAP.fitBounds === "function") {
+      MAP.fitBounds(selBounds, { maxZoom: 11, padding: [28, 28] });
+    } else if (effZoom === "filter") {
+      if (cantonFilter !== "Todos" && selBounds && typeof MAP.fitBounds === "function") {
+        MAP.fitBounds(selBounds, { maxZoom: 11, padding: [28, 28] });
+      } else if ((region !== "Todas" || prov !== "Todas") && filteredBounds && typeof MAP.fitBounds === "function") {
+        MAP.fitBounds(filteredBounds, { maxZoom: 10, padding: [26, 26] });
+      } else if (typeof MAP.setView === "function") {
+        MAP.setView([-1.65, -78.8], 7);
+      }
     }
   }
 
-  document.getElementById("top-table-body").innerHTML = rows.slice(0, 15).map((r, i) => `
+  document.getElementById("top-table-body").innerHTML = tableRows.slice(0, 15).map((r, i) => `
     <tr class="clickable" data-pcode="${r.pcode}">
       <td>${i + 1}</td>
       <td><button type="button" class="tbl-canton-btn" data-pcode="${r.pcode}">${escHtml(r.canton)}</button></td>
@@ -2488,7 +2640,8 @@ function refreshAll(zoomToSelected = false) {
     btn.addEventListener("click", () => {
       SELECTED_PCODE = btn.dataset.pcode;
       ACTIVE_ALIAS_INFO = null;
-      refreshAll(true);
+      syncGeoFiltersForCanton(SELECTED_PCODE);
+      refreshAll("canton");
       const t = document.getElementById("canton-title");
       if (t && t.focus) t.focus();
       window.scrollTo({ top: 120, behavior: "smooth" });
