@@ -202,3 +202,35 @@ def test_cli_update_live_command(tmp_path: Path, monkeypatch: Any) -> None:
         ("pdf", None),
         ("pages", None),
     ]
+
+
+def test_cli_validate_chirps_v3_non_destructive(tmp_path: Path, monkeypatch: Any) -> None:
+    parser = cli.build_parser()
+    args = parser.parse_args(["validate-chirps-v3", "--snapshot-only", "--snapshot-tag", "t1"])
+    assert args.command == "validate-chirps-v3"
+    assert args.snapshot_only is True
+    assert args.snapshot_tag == "t1"
+
+    paths = ProjectPaths(
+        root=tmp_path,
+        data_raw=tmp_path / "data" / "raw",
+        data_processed=tmp_path / "data" / "processed",
+        data_manifests=tmp_path / "data" / "manifests",
+        models=tmp_path / "models",
+        reports=tmp_path / "reports",
+    )
+    paths.ensure_dirs()
+    (paths.data_raw / "chirps").mkdir(parents=True, exist_ok=True)
+    (paths.data_raw / "chirps" / "ecu-rainfall-subnat-full.csv").write_text("a,b\n1,2\n")
+    df = pd.DataFrame({"station_id": ["EC09"], "precip_mm": [10.0]})
+    df.to_parquet(paths.precip_provincial_parquet, index=False)
+    df.to_parquet(paths.precip_cantonal_parquet, index=False)
+    df.to_parquet(paths.climatology_parquet, index=False)
+    df.to_parquet(paths.reports / "event_validation_metrics.parquet", index=False)
+    paths.manifest_file.write_text('{"schema_version":"1.0","datasets":{}}', encoding="utf-8")
+    monkeypatch.setattr(cli, "DEFAULT_PATHS", paths)
+
+    before_bytes = paths.precip_provincial_parquet.read_bytes()
+    assert cli.main(["validate-chirps-v3", "--snapshot-only", "--snapshot-tag", "t1"]) == 0
+    assert paths.precip_provincial_parquet.read_bytes() == before_bytes
+    assert (paths.chirps_v2_snapshot_dir / "t1" / "snapshot_manifest.json").exists()

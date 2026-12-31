@@ -223,3 +223,263 @@ def test_template_temporal_separation_and_share_controls(tmp_path: Path) -> None
         "function getHistoricalMonthlySeries(",
     ):
         assert token in html, f"Missing expected temporal/share token: {token}"
+
+
+def test_site_data_freshness_dates_and_official_alerts_guard(tmp_path: Path) -> None:
+    out_dir = tmp_path / "docs_out"
+    index_path = build_github_pages(DEFAULT_PATHS, output_dir=out_dir)
+    raw_json = (out_dir / "data" / "site_data.json").read_text(encoding="utf-8")
+    data = json.loads(raw_json)
+    html = index_path.read_text(encoding="utf-8")
+
+    dates = data["meta"]["dates"]
+    for key in (
+        "enso_observation_date",
+        "chirps_observation_date",
+        "chirps_is_preliminary",
+        "chirps_dataset_version",
+        "forecast_origin_date",
+        "generated_at_utc",
+        "official_alerts_checked_at_utc",
+        "validity_window",
+    ):
+        assert key in dates, f"Missing meta.dates.{key}"
+    assert dates["chirps_dataset_version"] == "chirps-v2.0"
+
+    fresh = data["meta"]["freshness"]
+    assert "feeds" in fresh and "chirps_v2_eol_date" in fresh
+    assert fresh["feeds"]["official_alerts"]["status"] == "missing"
+
+    oa = data["meta"]["official_alerts"]
+    assert oa["verified"] is False
+    assert oa["status_label"] == "Sin información oficial verificada"
+    assert "sin peligro" not in raw_json.lower()
+    assert "sin peligro" not in html.lower()
+    assert "sin riesgo" not in raw_json.lower()
+    assert "sin riesgo" not in html.lower()
+
+
+def test_locality_aliases_pechiche_chanduy_and_regional_cantons(tmp_path: Path) -> None:
+    out_dir = tmp_path / "docs_out"
+    build_github_pages(DEFAULT_PATHS, output_dir=out_dir)
+    data = json.loads((out_dir / "data" / "site_data.json").read_text(encoding="utf-8"))
+
+    aliases = {a["alias"].lower(): a for a in data["locality_aliases"]}
+    assert "pechiche" in aliases
+    assert "chanduy" in aliases
+    assert aliases["pechiche"]["pcode"] == "EC2401"
+    assert aliases["chanduy"]["pcode"] == "EC2401"
+    assert "cantonal" in aliases["pechiche"]["scale_caveat"].lower()
+
+    for pcode, exp_expected in (
+        ("EC0901", "zona_baja"),  # Guayaquil
+        ("EC2401", "zona_baja"),  # Santa Elena (Pechiche/Chanduy)
+        ("EC0101", "ladera"),  # Cuenca
+        ("EC1501", "ladera"),  # Tena (Amazonía piedemonte)
+        ("EC2201", "zona_baja"),  # Orellana (Amazonía llanura <300m)
+    ):
+        canton = data["cantons"][pcode]
+        assert canton["default_exposicion"] == exp_expected
+        assert canton["default_entorno"] in {"urbano", "rural"}
+        assert "is_znd" in canton
+
+
+def test_action_guides_v2_matrix_sources_and_safety_invariants() -> None:
+    from alerta_nino_ec.pages.build_site import (
+        ACTION_GUIDE_V2,
+        EXTENDED_SAFETY_DISCLAIMER,
+        LAST_PROTOCOL_VERIFIED_DATE,
+        OFFICIAL_ALERTS_STATUS,
+        OFFICIAL_SOURCES,
+        validate_official_alerts_status,
+    )
+
+    assert LAST_PROTOCOL_VERIFIED_DATE == "2026-12-31"
+    assert "24–72" in EXTENDED_SAFETY_DISCLAIMER
+    assert "vía" in EXTENDED_SAFETY_DISCLAIMER.lower()
+    assert "evacuaci" in EXTENDED_SAFETY_DISCLAIMER.lower()
+
+    src_map = OFFICIAL_SOURCES["sources"]
+    assert set(src_map.keys()) >= {"ecu911", "sngr", "inamhi", "erfen_inocar", "mag", "mineduc"}
+    assert src_map["ecu911"]["tel_href"] == "tel:911"
+    assert src_map["inamhi"]["url"] == "https://servicios.inamhi.gob.ec/alertas/"
+
+    # Fail-closed official alert validator
+    checked = validate_official_alerts_status(OFFICIAL_ALERTS_STATUS)
+    assert checked["verified"] is False
+    assert checked["status_label"] == "Sin información oficial verificada"
+    bad_alert = validate_official_alerts_status(
+        {"verified": True, "checked_at_utc": "2026-12-31T00:00:00Z", "alerts": [{"title": "x"}]}
+    )
+    assert bad_alert["verified"] is False
+    assert bad_alert["status_label"] == "Sin información oficial verificada"
+
+    banned = [
+        "rodillas",
+        "mitad de la llanta",
+        "desconecta breakers",
+        "corta energía eléctrica",
+        "desconecta energía eléctrica",
+        "evacúa de forma preventiva",
+        "evacúa de inmediato",
+        "sin peligro",
+        "sin riesgo",
+    ]
+    profiles = ("hogar", "agricultura", "gad", "escuela")
+    stages = ("preparacion", "evento", "recuperacion")
+    exposures = ("zona_baja", "ladera")
+
+    for prof in profiles:
+        for stage in stages:
+            for exp in exposures:
+                blk = ACTION_GUIDE_V2["matrix"][prof][stage][exp]
+                assert len(blk["prioridades_3"]) == 3
+                assert set(blk["ventanas"].keys()) == {"hoy", "esta_semana", "si_emergencia"}
+                assert all(len(v) >= 1 for v in blk["ventanas"].values())
+                assert len(blk["que_evitar"]) >= 2
+                assert len(blk["senales_ecu911"]) >= 2
+                assert len(blk["checklist_local"]) >= 3
+                assert blk["last_verified"] == "2026-12-31"
+                assert blk["source_ids"] and all(s in src_map for s in blk["source_ids"])
+
+                joined = " ".join(
+                    [
+                        *blk["prioridades_3"],
+                        *blk["ventanas"]["hoy"],
+                        *blk["ventanas"]["esta_semana"],
+                        *blk["ventanas"]["si_emergencia"],
+                        *blk["que_evitar"],
+                        *blk["senales_ecu911"],
+                        *(it["text"] for it in blk["checklist_local"]),
+                    ]
+                ).lower()
+                for phrase in banned:
+                    assert phrase not in joined, f"{phrase!r} in {prof}/{stage}/{exp}"
+                if stage == "recuperacion":
+                    assert "autorización oficial" in joined, (
+                        f"Missing return-authorization rule in {prof}/{stage}/{exp}"
+                    )
+
+            for env in ("urbano", "rural"):
+                ov = ACTION_GUIDE_V2["entorno_overlays"][prof][stage][env]
+                assert ov["last_verified"] == "2026-12-31"
+                assert ov["source_ids"] and all(s in src_map for s in ov["source_ids"])
+                ov_text = " ".join(
+                    [
+                        ov["foco"],
+                        ov["ventana_extra"]["text"],
+                        ov["que_evitar_extra"],
+                        ov["senal_ecu911_extra"],
+                        ov["checklist_extra"]["text"],
+                    ]
+                ).lower()
+                for phrase in banned:
+                    assert phrase not in ov_text, f"{phrase!r} in overlay {prof}/{stage}/{env}"
+
+
+def test_build_share_url_extended_params_and_backward_compat() -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    from alerta_nino_ec.pages.build_site import build_share_url
+
+    # Default stays identical 5-key schema
+    base_url = build_share_url("EC0901", perfil="hogar", mode="operational", horizonte="peak_1_3m")
+    assert list(parse_qs(urlparse(base_url).query).keys()) == [
+        "canton",
+        "perfil",
+        "modo",
+        "horizonte",
+        "modelo",
+    ]
+
+    # Non-default extensions append cleanly in deterministic order
+    ext_url = build_share_url(
+        "EC2401",
+        perfil="agricultura",
+        mode="operational",
+        horizonte="h=2",
+        modelo="Ensemble (GB + TFT)",
+        etapa="evento",
+        exposicion="ladera",
+        entorno="rural",
+        vista="rapida",
+    )
+    ext_qs = parse_qs(urlparse(ext_url).query)
+    assert list(ext_qs.keys()) == [
+        "canton",
+        "perfil",
+        "modo",
+        "horizonte",
+        "modelo",
+        "etapa",
+        "exposicion",
+        "entorno",
+        "vista",
+    ]
+    assert ext_qs["etapa"] == ["evento"]
+    assert ext_qs["exposicion"] == ["ladera"]
+    assert ext_qs["entorno"] == ["rural"]
+    assert ext_qs["vista"] == ["rapida"]
+
+    # Historical mode strips operational etapa and horizonte
+    hist_url = build_share_url(
+        "EC0901",
+        perfil="hogar",
+        mode="event",
+        horizonte="h=3",
+        evento="1997-98",
+        etapa="evento",
+        vista="rapida",
+    )
+    hist_qs = parse_qs(urlparse(hist_url).query)
+    assert "etapa" not in hist_qs
+    assert "horizonte" not in hist_qs
+    assert hist_qs["evento"] == ["1997-98"]
+    assert hist_qs["vista"] == ["rapida"]
+
+    # Invalid optional params drop back silently to omitted defaults
+    bad_url = build_share_url(
+        "EC0901",
+        etapa="bogus",
+        exposicion="sky",
+        entorno="mars",
+        vista="3d",
+    )
+    assert list(parse_qs(urlparse(bad_url).query).keys()) == [
+        "canton",
+        "perfil",
+        "modo",
+        "horizonte",
+        "modelo",
+    ]
+
+
+def test_template_citizen_v2_a11y_and_quick_mode_markup(tmp_path: Path) -> None:
+    out_dir = tmp_path / "docs_out"
+    index_path = build_github_pages(DEFAULT_PATHS, output_dir=out_dir)
+    html = index_path.read_text(encoding="utf-8")
+
+    for token in (
+        'class="skip-link"',
+        'id="official-verification-bar"',
+        'href="tel:911"',
+        'id="btn-quick-mode"',
+        'id="priority-actions-list"',
+        'id="win-hoy"',
+        'id="win-semana"',
+        'id="win-emergencia"',
+        'id="what-to-avoid-list"',
+        'id="warning-signs-list"',
+        'id="freshness-strip"',
+        'id="stage-tabs"',
+        'id="env-tabs"',
+        'id="locality-alias-banner"',
+        'role="tablist"',
+        'role="tabpanel"',
+        'role="progressbar"',
+        ":focus-visible",
+        "min-height: 44px",
+        "Sin información oficial verificada",
+        'id="btn-copy-checklist"',
+    ):
+        assert token in html, f"Missing Citizen Action v2 / A11y token: {token}"

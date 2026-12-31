@@ -94,6 +94,36 @@ class ProjectPaths:
         """Return path to historical event cantonal risk replay Parquet."""
         return self.data_processed / "canton_risk_events.parquet"
 
+    @property
+    def data_snapshots(self) -> Path:
+        """Return path to immutable pre-migration baseline snapshots directory."""
+        return self.root / "data" / "snapshots"
+
+    @property
+    def chirps_v2_snapshot_dir(self) -> Path:
+        """Return path to preserved CHIRPS v2 baseline snapshot root."""
+        return self.data_snapshots / "chirps_v2_baseline"
+
+    @property
+    def chirps_v3_staging_dir(self) -> Path:
+        """Return path to parallel CHIRPS v3 staging directory."""
+        return self.root / "data" / "staging" / "chirps_v3"
+
+    @property
+    def chirps_v3_provincial_parquet(self) -> Path:
+        """Return path to staged CHIRPS v3 monthly provincial Parquet."""
+        return self.chirps_v3_staging_dir / "precipitation_provincial_monthly_v3.parquet"
+
+    @property
+    def chirps_v3_cantonal_parquet(self) -> Path:
+        """Return path to staged CHIRPS v3 monthly cantonal Parquet."""
+        return self.chirps_v3_staging_dir / "precipitation_cantonal_monthly_v3.parquet"
+
+    @property
+    def chirps_v3_validation_report(self) -> Path:
+        """Return path to parallel CHIRPS v2-vs-v3 migration validation report JSON."""
+        return self.reports / "chirps_v3_migration_report.json"
+
     def ensure_dirs(self) -> None:
         """Create all required project directories if missing."""
         for directory in (
@@ -130,6 +160,23 @@ CHIRPS_HDX_URL = (
     "https://data.humdata.org/dataset/71e7771b-fbb6-4a57-a63f-d149567ea6a4/"
     "resource/88ea921b-257f-4a5c-b603-4ec1566e854e/download/ecu-rainfall-subnat-full.csv"
 )
+CHIRPS_V2_EOL_DATE = "2026-12-31"
+CHIRPS_V3_URLS: dict[str, str] = {
+    "info": "https://www.chc.ucsb.edu/data/chirps3",
+    "monthly_tifs": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/tifs/",
+    "dekads_tifs": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/dekads/global/tifs/",
+    "prelim": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/prelim/",
+    "diagnostics": (
+        "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/diagnostics/legates-willmott_corrections/"
+    ),
+}
+FRESHNESS_THRESHOLDS_DAYS: dict[str, int] = {
+    "enso": 45,
+    "chirps": 45,
+    "forecast_origin": 45,
+    "site_generation": 5,
+    "official_alerts": 1,
+}
 
 GADM_URLS: dict[str, str] = {
     "adm1": "https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_ECU_1.json.zip",

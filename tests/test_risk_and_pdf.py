@@ -680,3 +680,171 @@ def test_pdf_operational_mode_includes_reference_dates_and_canonical_url() -> No
         modelo="Ensemble (GB + TFT)",
     )
     assert expected_url in p2.replace(" ", "")
+
+
+def test_pdf_2page_layout_across_four_regions_profiles_and_stages() -> None:
+    import re
+
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.units import inch
+
+    from alerta_nino_ec.pages.build_site import build_share_url
+    from alerta_nino_ec.reports.pdf_generator import _build_canton_pdf_story
+
+    prov_fc = pd.DataFrame(
+        {
+            "horizon": [1, 2, 3, 4, 5, 6],
+            "origin_date": [pd.Timestamp("2026-11-01")] * 6,
+            "target_date": pd.date_range("2026-12-01", periods=6, freq="MS"),
+            "y_clim_mean_mm": [80.0, 210.0, 250.0, 220.0, 140.0, 40.0],
+            "pred_ens_mm": [40.0, 90.0, 110.0, 85.0, 30.0, 10.0],
+        }
+    )
+    enso_df = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-01", periods=34, freq="MS"),
+            "oni": [0.8] * 34,
+            "roni": [0.6] * 34,
+            "nino12_anom": [1.5] * 34,
+        }
+    )
+
+    cuenca_row = _make_guayaquil_rojo_row().copy()
+    cuenca_row["pcode"] = "EC0101"
+    cuenca_row["canton"] = "Cuenca"
+    cuenca_row["prov_pcode"] = "EC01"
+    cuenca_row["provincia"] = "Azuay"
+    cuenca_row["region"] = "Sierra"
+    cuenca_row["elevation_mean_m"] = 3239.0
+    cuenca_row["pop_density_hab_km2"] = 186.5
+    cuenca_row["risk_index"] = 44.8
+    cuenca_row["alert_level"] = "Amarillo"
+
+    tena_row = cuenca_row.copy()
+    tena_row["pcode"] = "EC1501"
+    tena_row["canton"] = "Tena"
+    tena_row["prov_pcode"] = "EC15"
+    tena_row["provincia"] = "Napo"
+    tena_row["region"] = "Amazonía"
+    tena_row["elevation_mean_m"] = 1060.0
+    tena_row["pop_density_hab_km2"] = 20.7
+    tena_row["risk_index"] = 0.0
+    tena_row["alert_level"] = "Verde"
+    tena_row["forecast_anom_mm"] = -5.1
+    tena_row["forecast_anom_pct"] = -2.0
+
+    orellana_row = tena_row.copy()
+    orellana_row["pcode"] = "EC2201"
+    orellana_row["canton"] = "Orellana"
+    orellana_row["prov_pcode"] = "EC22"
+    orellana_row["provincia"] = "Orellana"
+    orellana_row["elevation_mean_m"] = 298.0
+    orellana_row["pop_density_hab_km2"] = 13.5
+
+    cases = [
+        (_make_guayaquil_rojo_row(), "hogar", "preparacion", "auto", "auto", None),
+        (
+            _make_santa_elena_naranja_row(),
+            "agricultura",
+            "evento",
+            "zona_baja",
+            "rural",
+            "Pechiche / Chanduy (escala cantonal Santa Elena)",
+        ),
+        (cuenca_row, "escuela", "preparacion", "ladera", "urbano", None),
+        (tena_row, "gad", "recuperacion", "ladera", "rural", None),
+        (orellana_row, "hogar", "preparacion", "zona_baja", "rural", None),
+    ]
+
+    avail_w = letter[0] - 1.2 * inch
+    avail_h = letter[1] - 0.9 * inch
+    banned = ["rodillas", "mitad de la llanta", "desconecta breakers", "sin peligro", "sin riesgo"]
+
+    for row, prof, stage, exp, env, loc_note in cases:
+        pdf_bytes = generate_canton_pdf_report(
+            row,
+            prov_fc,
+            enso_df,
+            model_col="pred_ens_mm",
+            profile=prof,
+            stage=stage,
+            exposicion=exp,
+            entorno=env,
+            locality_note=loc_note,
+        )
+        n_pages = len(re.findall(rb"/Type\s*/Page[^s]", pdf_bytes))
+        assert n_pages == 2, f"{row['canton']}/{prof}/{stage} expected 2 pages, got {n_pages}"
+
+        p1, p2 = _extract_pdf_pages_text(pdf_bytes)
+        all_txt = (p1 + " " + p2).lower()
+        assert "sin información oficial verificada" in p1.lower()
+        assert any(tok in p1 for tok in ("24–72", "24-72", "24\x9672"))
+        if loc_note:
+            assert "pechiche" in p1.lower()
+        assert "prioridades" in p2.lower() or "prioritarias" in p2.lower()
+        assert "evitar" in p2.lower()
+        assert "911" in p2
+        assert "2026-12-31" in p2
+        for phrase in banned:
+            assert phrase not in all_txt, f"Banned {phrase!r} in {row['canton']}/{prof}/{stage}"
+
+        expected_url = build_share_url(
+            str(row["pcode"]),
+            perfil=prof,
+            mode="operational",
+            horizonte="peak_1_3m",
+            modelo="Ensemble (GB + TFT)",
+            etapa=stage,
+            exposicion=exp,
+            entorno=env,
+        )
+        assert expected_url in p2.replace(" ", "")
+
+        heights = _measure_pdf_story_heights(
+            _build_canton_pdf_story(
+                row,
+                prov_fc,
+                enso_df,
+                model_col="pred_ens_mm",
+                profile=prof,
+                stage=stage,
+                exposicion=exp,
+                entorno=env,
+                locality_note=loc_note,
+            ),
+            avail_w,
+            avail_h,
+        )
+        assert heights[0] <= avail_h, f"{row['canton']} P1 overflow {heights[0]} > {avail_h}"
+        assert heights[1] <= avail_h, f"{row['canton']} P2 overflow {heights[1]} > {avail_h}"
+
+
+def test_pdf_stale_freshness_warning_and_historical_isolation() -> None:
+    row = _make_guayaquil_rojo_row()
+    prov_fc = pd.DataFrame(
+        {
+            "horizon": [1, 2, 3, 4, 5, 6],
+            "origin_date": [pd.Timestamp("2026-11-01")] * 6,
+            "target_date": pd.date_range("2026-12-01", periods=6, freq="MS"),
+            "y_clim_mean_mm": [80.0, 210.0, 250.0, 220.0, 140.0, 40.0],
+            "pred_ens_mm": [40.0, 90.0, 110.0, 85.0, 30.0, 10.0],
+        }
+    )
+    enso_df = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-01", periods=34, freq="MS"),
+            "oni": [0.8] * 34,
+            "roni": [0.6] * 34,
+            "nino12_anom": [1.5] * 34,
+        }
+    )
+    stale_meta = {
+        "overall_status": "stale",
+        "stale_feeds": ["chirps", "enso"],
+        "missing_feeds": ["official_alerts"],
+    }
+    pdf_bytes = generate_canton_pdf_report(
+        row, prov_fc, enso_df, model_col="pred_ens_mm", freshness_meta=stale_meta
+    )
+    p1, _ = _extract_pdf_pages_text(pdf_bytes)
+    assert "atrasad" in p1.lower()

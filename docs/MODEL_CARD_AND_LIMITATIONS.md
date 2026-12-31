@@ -121,4 +121,21 @@ Para garantizar reproducibilidad entre la interfaz web, WhatsApp, `Copiar enlace
   - `evento` válido: `1997-98`, `2015-16`, `2023-24`.
   - Ejemplo: `https://jordanvt18.github.io/alerta-nino-ec/?canton=EC0901&perfil=hogar&modo=event&evento=1997-98&modelo=Ensemble+%28GB+%2B+TFT%29`
 - **Compatibilidad y seguridad:** Los enlaces antiguos (`?canton=...&perfil=...`) se abren en modo operativo (`peak_1_3m`, `Ensemble (GB + TFT)`). Cualquier parámetro inválido o cruzado (`evento` en modo operativo o `horizonte` en modo histórico) se descarta y revierte al valor predeterminado seguro.
-- **Aislamiento temporal:** En modo histórico se oculta y limpia el calendario futuro de 6 meses, nunca se muestran `latest_oni` ni `latest_nino12` como si fueran históricos, y las marcas de las listas preventivas de referencia se guardan bajo claves separadas en `localStorage` (`alerta_nino_ec_chk_hist_<evento>_...`).
+- **Extensiones opcionales Ciudadano v2 (omitidas cuando son predeterminadas):**
+  - `etapa`: `preparacion` (predeterminado), `evento`, `recuperacion` (desactivado y omitido en modo histórico).
+  - `exposicion`: `auto` (predeterminado según elevación `< 300 m` / `>= 300 m`), `zona_baja`, `ladera`.
+  - `entorno`: `auto` (predeterminado según densidad Censo 2022 `>= 150 hab/km²`), `urbano`, `rural`.
+  - `vista`: `completa` (predeterminado), `rapida` (modo bajo consumo sin carga inicial de Leaflet/Plotly/jsPDF).
+- **Alias de localidades sub-cantonales:** El buscador incluye localidades como **Pechiche** y **Chanduy** mapeadas transparentemente a su cantón correspondiente (`EC2401`, Santa Elena) con aviso explícito de escala cantonal.
+- **Aislamiento temporal y alertas oficiales:** En modo histórico se oculta y limpia el calendario futuro de 6 meses, nunca se muestran `latest_oni` ni `latest_nino12` como si fueran históricos, y las marcas se guardan bajo claves separadas en `localStorage` (`alerta_nino_ec_chk_hist_<evento>_...`). El estado de alertas oficiales opera en modo fallo cerrado (`Sin información oficial verificada`) mientras no exista integración verificable en tiempo real.
+
+---
+
+## 8. Finalización de CHIRPS v2 y Migración Segura a CHIRPS v3.0
+
+El **Climate Hazards Center (UCSB CHC)** estableció que **CHIRPS v2.0 finaliza tras diciembre de 2026**. Este repositorio **NO reemplaza** todavía los datos operativos v2; en su lugar incorpora:
+
+- Snapshot inmutable y verificación SHA-256 (`validate-chirps-v3 --snapshot-only`).
+- Esquema de manifiesto `schema_version: "1.1"` con `dataset_version`, `source_product` y bandera `is_preliminary`.
+- Monitoreo de frescura por fuente (`meta.freshness`) y etiquetas visibles `Datos atrasados` / `Sin datos`.
+- Plan completo y 8 puertas objetivas de aprobación (`G1`–`G8`) en [`docs/CHIRPS_V3_MIGRATION_PLAN.md`](CHIRPS_V3_MIGRATION_PLAN.md).
