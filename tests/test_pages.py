@@ -483,3 +483,36 @@ def test_template_citizen_v2_a11y_and_quick_mode_markup(tmp_path: Path) -> None:
         'id="btn-copy-checklist"',
     ):
         assert token in html, f"Missing Citizen Action v2 / A11y token: {token}"
+
+
+def test_template_map_roads_view_and_cantons_layer_markup(tmp_path: Path) -> None:
+    out_dir = tmp_path / "docs_out"
+    index_path = build_github_pages(DEFAULT_PATHS, output_dir=out_dir)
+    html = index_path.read_text(encoding="utf-8")
+
+    for token in (
+        'id="btn-zoom-selected"',
+        'id="map-layers-bar"',
+        'id="btn-map-vias"',
+        'id="btn-map-osm"',
+        'id="btn-map-satelite"',
+        'id="btn-layer-cantons"',
+        'id="btn-layer-risk"',
+        'id="btn-layer-roads"',
+        'id="map-roads-disclaimer"',
+        "World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        "World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        "World_Transportation/MapServer/tile/{z}/{y}/{x}",
+        "World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        'MAP.createPane("riskPane")',
+        'MAP.createPane("cantonsPane")',
+        'MAP.createPane("roadsPane")',
+        "NO muestra cierres en tiempo real",
+        "https://www.ecu911.gob.ec/",
+        "https://www.gestionderiesgos.gob.ec/",
+    ):
+        assert token in html, f"Missing map roads/cantons token: {token}"
+
+    low = html.lower()
+    for phrase in ("sin peligro", "sin riesgo", "vía segura garantizada"):
+        assert phrase not in low, f"Found banned phrase {phrase!r} in built HTML"

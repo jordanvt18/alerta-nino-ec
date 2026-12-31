@@ -814,11 +814,122 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
       },
       jspdf: { jsPDF: MockJsPDF },
     },
-    L: fixtureOpts.noHeavyLibs ? undefined : {
-      geoJSON() {
-        return { addTo() { return this; } };
-      },
-    },
+    L: fixtureOpts.noHeavyLibs ? undefined : (() => {
+      const makeLayer = (kind, extra = {}) => {
+        const layer = {
+          kind,
+          ...extra,
+          _handlers: {},
+          addTo(target) {
+            if (target && typeof target.addLayer === "function") target.addLayer(layer);
+            return layer;
+          },
+          bindTooltip(html, opts) {
+            layer.tooltip = html;
+            layer.tooltipOpts = opts;
+            return layer;
+          },
+          on(ev, fn) {
+            (layer._handlers[ev] ||= []).push(fn);
+            return layer;
+          },
+          trigger(ev) {
+            (layer._handlers[ev] || []).forEach((fn) => fn());
+          },
+          getBounds() {
+            return {
+              getCenter: () => ({ lat: -2.18, lng: -79.89 }),
+              contains: () => true,
+            };
+          },
+        };
+        return layer;
+      };
+      return {
+        DomUtil: {
+          create: (tag, cls) => {
+            const el = makeMockElement(tag);
+            el.className = cls || "";
+            return el;
+          },
+        },
+        map(id, opts) {
+          const activeLayers = new Set();
+          const panes = {};
+          const mapObj = {
+            id,
+            opts,
+            panes,
+            activeLayers,
+            _zoom: (opts && opts.zoom) || 7,
+            _handlers: {},
+            createPane(name) {
+              panes[name] = { name, style: {} };
+              return panes[name];
+            },
+            hasLayer: (l) => activeLayers.has(l),
+            addLayer(l) {
+              activeLayers.add(l);
+              return mapObj;
+            },
+            removeLayer(l) {
+              activeLayers.delete(l);
+              return mapObj;
+            },
+            getZoom: () => mapObj._zoom,
+            getBounds: () => ({ contains: () => true }),
+            fitBounds(b, fo) {
+              mapObj.lastFitBounds = { b, fo };
+            },
+            setView(center, zoom) {
+              mapObj.lastView = { center, zoom };
+              mapObj._zoom = zoom;
+            },
+            on(evs, fn) {
+              String(evs).split(/\s+/).forEach((ev) => (mapObj._handlers[ev] ||= []).push(fn));
+              return mapObj;
+            },
+          };
+          return mapObj;
+        },
+        tileLayer: (url, opts = {}) => makeLayer("tile", { url, opts }),
+        layerGroup: (items = []) => {
+          const children = [...items];
+          return makeLayer("group", {
+            children,
+            addLayer(child) {
+              children.push(child);
+            },
+          });
+        },
+        marker: (latlng, opts = {}) => makeLayer("marker", { latlng, opts }),
+        divIcon: (opts = {}) => ({ kind: "divIcon", ...opts }),
+        control: (opts = {}) => ({
+          opts,
+          addTo() {
+            if (typeof this.onAdd === "function") this._el = this.onAdd();
+            return this;
+          },
+        }),
+        geoJSON(geoData, opts = {}) {
+          const featureLayers = ((geoData && geoData.features) || []).map((feat) => {
+            const fl = makeLayer("feature", {
+              feature: feat,
+              style: typeof opts.style === "function" ? opts.style(feat) : opts.style,
+              pane: opts.pane,
+              interactive: opts.interactive,
+            });
+            if (typeof opts.onEachFeature === "function") opts.onEachFeature(feat, fl);
+            return fl;
+          });
+          return makeLayer("geoJSON", {
+            opts,
+            featureLayers,
+            getLayers: () => featureLayers,
+          });
+        },
+      };
+    })(),
     Plotly: fixtureOpts.noHeavyLibs ? undefined : { newPlot() {} },
   };
 
@@ -1346,4 +1457,87 @@ test("jsPDF generates 2 non-overlapping pages with v2 actions/sources across 4 r
     assert.ok(p2UrlStream.includes(expectedUrl), `${pcode}: PDF missing canonical URL`);
   }
 });
+
+test("initMap configures roads view, custom panes, independent cantons layer fallback, and Quick Mode guard", () => {
+  const ctx = createSandbox();
+  vm.runInNewContext(
+    `GEO = {
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: { pcode: "EC0901", canton: "Guayaquil", provincia: "Guayas", region: "Costa" }, geometry: { type: "Polygon", coordinates: [[[-80,-2],[-79.8,-2],[-79.8,-2.2],[-80,-2.2],[-80,-2]]] } },
+        { type: "Feature", properties: { pcode: "EC0907", canton: "Durán", provincia: "Guayas", region: "Costa" }, geometry: { type: "Polygon", coordinates: [[[-79.9,-2.1],[-79.7,-2.1],[-79.7,-2.3],[-79.9,-2.3],[-79.9,-2.1]]] } }
+      ]
+    };
+    setupControls(); readUrlState(); initMap(); refreshAll(false);`,
+    ctx.sandbox,
+  );
+
+  const st = vm.runInNewContext(
+    `({
+      base: MAP_BASE,
+      layers: { ...MAP_LAYERS },
+      roadsPtr: MAP.panes.roadsPane.style.pointerEvents,
+      riskZ: MAP.panes.riskPane.style.zIndex,
+      cantonsZ: MAP.panes.cantonsPane.style.zIndex,
+      roadsZ: MAP.panes.roadsPane.style.zIndex,
+      hasVias: MAP.hasLayer(BASE_TILE_LAYERS.vias),
+      hasRoadsOverlay: MAP.hasLayer(ROADS_OVERLAY_LAYER),
+      hasRisk: Boolean(GEO_LAYER && MAP.hasLayer(GEO_LAYER)),
+      hasCantons: Boolean(CANTON_BOUNDARY_LAYER && MAP.hasLayer(CANTON_BOUNDARY_LAYER)),
+      cantonInteractiveWithRisk: CANTON_BOUNDARY_LAYER.opts.interactive,
+      hasLabels: Boolean(CANTON_LABEL_LAYER && MAP.hasLayer(CANTON_LABEL_LAYER)),
+    })`,
+    ctx.sandbox,
+  );
+  assert.equal(st.base, "vias");
+  assert.equal(st.roadsPtr, "none");
+  assert.equal(st.riskZ, "410");
+  assert.equal(st.cantonsZ, "430");
+  assert.equal(st.roadsZ, "450");
+  assert.equal(st.hasVias, true);
+  assert.equal(st.hasRoadsOverlay, true);
+  assert.equal(st.hasRisk, true);
+  assert.equal(st.hasCantons, true);
+  assert.equal(st.cantonInteractiveWithRisk, false);
+  assert.equal(st.hasLabels, true);
+
+  // Switch to OSM (disables redundant roads overlay by default) then Satélite (re-enables roads)
+  vm.runInNewContext(`setMapBase("osm");`, ctx.sandbox);
+  assert.equal(vm.runInNewContext(`MAP.hasLayer(BASE_TILE_LAYERS.osm)`, ctx.sandbox), true);
+  assert.equal(vm.runInNewContext(`MAP.hasLayer(ROADS_OVERLAY_LAYER)`, ctx.sandbox), false);
+  assert.equal(ctx.elements["btn-map-osm"].getAttribute("aria-pressed"), "true");
+  assert.equal(ctx.elements["btn-layer-roads"].getAttribute("aria-pressed"), "false");
+
+  vm.runInNewContext(`setMapBase("satelite");`, ctx.sandbox);
+  assert.equal(vm.runInNewContext(`MAP.hasLayer(BASE_TILE_LAYERS.satelite)`, ctx.sandbox), true);
+  assert.equal(vm.runInNewContext(`MAP.hasLayer(ROADS_OVERLAY_LAYER)`, ctx.sandbox), true);
+  assert.equal(ctx.elements["btn-map-satelite"].getAttribute("aria-pressed"), "true");
+
+  // Toggle Risk OFF -> canton boundary becomes interactive and clicking Durán selects EC0907
+  vm.runInNewContext(`toggleMapLayer("risk");`, ctx.sandbox);
+  assert.equal(vm.runInNewContext(`GEO_LAYER`, ctx.sandbox), null);
+  assert.equal(vm.runInNewContext(`CANTON_BOUNDARY_LAYER.opts.interactive`, ctx.sandbox), true);
+  assert.equal(ctx.elements["btn-layer-risk"].getAttribute("aria-pressed"), "false");
+  vm.runInNewContext(
+    `CANTON_BOUNDARY_LAYER.getLayers().find(l => l.feature.properties.pcode === "EC0907").trigger("click");`,
+    ctx.sandbox,
+  );
+  assert.equal(vm.runInNewContext(`SELECTED_PCODE`, ctx.sandbox), "EC0907");
+
+  // Toggle Cantons OFF -> removes boundary & labels cleanly
+  vm.runInNewContext(`toggleMapLayer("cantons");`, ctx.sandbox);
+  assert.equal(vm.runInNewContext(`CANTON_BOUNDARY_LAYER`, ctx.sandbox), null);
+  assert.equal(vm.runInNewContext(`CANTON_LABEL_LAYER`, ctx.sandbox), null);
+  assert.equal(ctx.elements["btn-layer-cantons"].getAttribute("aria-pressed"), "false");
+
+  // Toggle Roads OFF -> removes road overlay cleanly
+  vm.runInNewContext(`toggleMapLayer("roads");`, ctx.sandbox);
+  assert.equal(vm.runInNewContext(`MAP.hasLayer(ROADS_OVERLAY_LAYER)`, ctx.sandbox), false);
+
+  // Quick Mode guard: does not initialize or add map layers without Leaflet
+  const qCtx = createSandbox("?canton=EC0901&vista=rapida", { noHeavyLibs: true });
+  vm.runInNewContext(`MAP = null; setupControls(); readUrlState(); initMap(); refreshAll(false);`, qCtx.sandbox);
+  assert.equal(vm.runInNewContext(`MAP`, qCtx.sandbox), null);
+});
+
 

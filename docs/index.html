@@ -505,6 +505,46 @@
     }
     #map { width: 100%; height: 460px; border-radius: 10px; border: 1.5px solid var(--border); }
     .map-toolbar { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: space-between; align-items: center; margin-bottom: 0.55rem; }
+    .map-layers-bar {
+      display: flex; flex-wrap: wrap; gap: 0.55rem 0.9rem; align-items: center;
+      background: #f8fafc; border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 0.5rem 0.65rem; margin-bottom: 0.55rem;
+    }
+    .map-layer-group { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+    .map-layer-lbl {
+      font-size: 0.72rem; font-weight: 800; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.1rem;
+    }
+    .map-pill-btn {
+      min-height: 44px; padding: 0.35rem 0.7rem; border-radius: 999px;
+      border: 1.5px solid #64748b; background: #fff; color: var(--navy);
+      font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 0.3rem; line-height: 1.15;
+    }
+    .map-pill-btn:hover { background: #e0f2fe; border-color: var(--sky-aa); }
+    .map-pill-btn[aria-pressed="true"] {
+      background: var(--ocean); color: #fff; border-color: var(--ocean);
+    }
+    .map-pill-btn:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+    .map-roads-note {
+      margin: 0.45rem 0 0; padding: 0.5rem 0.7rem;
+      background: #fffbeb; border: 1px solid #d97706; border-left: 4px solid #b45309;
+      border-radius: 8px; font-size: 0.8rem; line-height: 1.4; color: #78350f;
+    }
+    .map-roads-note a { color: #78350f; font-weight: 800; text-decoration: underline; }
+    .canton-lbl-wrap { background: transparent !important; border: none !important; pointer-events: none; }
+    .canton-lbl-pill {
+      display: inline-block; transform: translate(-50%, -50%); white-space: nowrap;
+      padding: 1px 6px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.9); color: #0f172a;
+      border: 1px solid rgba(15, 23, 42, 0.35);
+      font-size: 11px; font-weight: 800; line-height: 1.25;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22); pointer-events: none;
+    }
+    .canton-lbl-sel {
+      background: #0c4a6e; color: #fff; border-color: #fff; font-size: 12px;
+      box-shadow: 0 2px 5px rgba(12, 74, 110, 0.45);
+    }
     .map-quick-ph {
       background: #f0f9ff; border: 2px dashed #0369a1; border-radius: 10px;
       padding: 1.1rem; text-align: center; color: var(--navy);
@@ -514,6 +554,8 @@
       border-radius: 8px; padding: 7px 10px; font-size: 12px; line-height: 1.5; color: var(--text);
     }
     .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+    .legend .sw-line { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid #1e293b; margin-right: 5px; vertical-align: middle; }
+    .legend .sw-road { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid #b45309; margin-right: 5px; vertical-align: middle; }
     .badge {
       display: inline-flex; align-items: center; gap: 0.2rem;
       padding: 0.18rem 0.55rem; border-radius: 999px;
@@ -863,6 +905,7 @@
             <div class="map-toolbar">
               <h2 style="margin:0;" id="map-title"><span aria-hidden="true">🗺️</span> Mapa Nacional de Riesgo por Cantón</h2>
               <div style="display:flex;gap:0.4rem;flex-wrap:wrap;" class="heavy-viz">
+                <button class="btn" id="btn-zoom-selected" type="button"><span aria-hidden="true">🎯</span> Mi cantón</button>
                 <button class="btn" id="btn-ecu-cont" type="button">Ecuador Continental</button>
                 <button class="btn" id="btn-galapagos" type="button">Galápagos</button>
               </div>
@@ -893,11 +936,31 @@
                 <select id="ctrl-prov"></select>
               </label>
             </div>
+            <div class="map-layers-bar heavy-viz" id="map-layers-bar">
+              <div class="map-layer-group" role="group" aria-label="Vista base del mapa">
+                <span class="map-layer-lbl">Vista:</span>
+                <button class="map-pill-btn" id="btn-map-vias" type="button" aria-pressed="true"><span aria-hidden="true">🛣️</span> Vista de vías</button>
+                <button class="map-pill-btn" id="btn-map-osm" type="button" aria-pressed="false"><span aria-hidden="true">🗺️</span> Mapa estándar</button>
+                <button class="map-pill-btn" id="btn-map-satelite" type="button" aria-pressed="false"><span aria-hidden="true">🛰️</span> Satélite</button>
+              </div>
+              <div class="map-layer-group" role="group" aria-label="Capas del mapa">
+                <span class="map-layer-lbl">Capas:</span>
+                <button class="map-pill-btn" id="btn-layer-cantons" type="button" aria-pressed="true"><span aria-hidden="true">📍</span> Capa de cantones</button>
+                <button class="map-pill-btn" id="btn-layer-risk" type="button" aria-pressed="true"><span aria-hidden="true">🚦</span> Riesgo por cantón</button>
+                <button class="map-pill-btn" id="btn-layer-roads" type="button" aria-pressed="true"><span aria-hidden="true">🛣️</span> Red vial</button>
+              </div>
+            </div>
             <div id="map" class="heavy-viz"></div>
             <div id="map-quick-placeholder" class="quick-only map-quick-ph">
               <p style="margin:0 0 0.6rem;font-weight:700;">Mapa interactivo pausado en Vista rápida para ahorrar datos móviles (~2 MB).</p>
               <button class="btn btn-pdf" id="btn-load-map-now" type="button">Cargar mapa interactivo</button>
             </div>
+            <p class="map-roads-note" id="map-roads-disclaimer">
+              <strong>Referencia cartográfica de vías y límites cantonales (221 cantones + 3 ZND).</strong>
+              Esta vista NO muestra cierres en tiempo real ni determina si una vía o puente es seguro; verifica el estado oficial de vías en
+              <a href="https://www.ecu911.gob.ec/" target="_blank" rel="noopener">ECU 911</a> y
+              <a href="https://www.gestionderiesgos.gob.ec/" target="_blank" rel="noopener">SNGR</a>.
+            </p>
             <p style="font-size:0.8rem;color:var(--muted);margin:0.45rem 0 0;">
               Haz clic en cualquier cantón del mapa (o usa la tabla inferior con teclado) para abrir su plan de acción.
             </p>
@@ -1169,8 +1232,21 @@ const LEAFLET_JS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
 const PLOTLY_JS_URL = "https://cdn.plot.ly/plotly-2.35.2.min.js";
 const JSPDF_JS_URL = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
 const JSPDF_AUTOTABLE_URL = "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js";
+const TILE_VIAS_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+const TILE_OSM_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_SAT_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const TILE_ROADS_OVERLAY_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
+const TILE_PLACES_OVERLAY_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
 
 let SITE = null, GEO = null, MAP = null, GEO_LAYER = null;
+let MAP_BASE = "vias";
+let MAP_LAYERS = { risk: true, cantons: true, roads: true };
+let BASE_TILE_LAYERS = {};
+let ROADS_OVERLAY_LAYER = null;
+let CANTON_BOUNDARY_LAYER = null;
+let CANTON_LABEL_LAYER = null;
+let LAST_SELECTED_BOUNDS = null;
+let LAST_ALLOWED_SET = null;
 let SELECTED_PCODE = "EC0901";
 let ACTIVE_PROFILE = "hogar";
 let ACTIVE_STAGE = "preparacion";
@@ -1953,8 +2029,37 @@ function setupControls() {
   });
 
   document.getElementById("btn-gps").addEventListener("click", locateUserCanton);
+  const zoomSelBtn = document.getElementById("btn-zoom-selected");
+  if (zoomSelBtn) {
+    zoomSelBtn.addEventListener("click", () => {
+      if (!MAP) return;
+      if (LAST_SELECTED_BOUNDS && typeof MAP.fitBounds === "function") {
+        MAP.fitBounds(LAST_SELECTED_BOUNDS, { maxZoom: 11, padding: [28, 28] });
+      } else {
+        refreshAll(true);
+      }
+    });
+  }
   document.getElementById("btn-ecu-cont").addEventListener("click", () => { if (MAP) MAP.setView([-1.65, -78.8], 7); });
   document.getElementById("btn-galapagos").addEventListener("click", () => { if (MAP) MAP.setView([-0.6, -90.5], 8); });
+  const mapBaseBtns = {
+    "btn-map-vias": "vias",
+    "btn-map-osm": "osm",
+    "btn-map-satelite": "satelite",
+  };
+  Object.entries(mapBaseBtns).forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", () => setMapBase(key));
+  });
+  const mapLayerBtns = {
+    "btn-layer-cantons": "cantons",
+    "btn-layer-risk": "risk",
+    "btn-layer-roads": "roads",
+  };
+  Object.entries(mapLayerBtns).forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", () => toggleMapLayer(key));
+  });
   document.getElementById("btn-wa").addEventListener("click", shareWhatsApp);
   document.getElementById("btn-copy").addEventListener("click", copySummary);
   document.getElementById("btn-copy-checklist").addEventListener("click", copyChecklist);
@@ -2024,12 +2129,188 @@ function getActiveRiskMap() {
   return (SITE.risk_events[period] && SITE.risk_events[period][model]) || {};
 }
 
+function applyMapBaseAndOverlays() {
+  const baseBtnMap = {
+    vias: "btn-map-vias",
+    osm: "btn-map-osm",
+    satelite: "btn-map-satelite",
+  };
+  Object.entries(baseBtnMap).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (el && el.setAttribute) el.setAttribute("aria-pressed", MAP_BASE === k ? "true" : "false");
+  });
+  const layerBtnMap = {
+    cantons: "btn-layer-cantons",
+    risk: "btn-layer-risk",
+    roads: "btn-layer-roads",
+  };
+  Object.entries(layerBtnMap).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (el && el.setAttribute) el.setAttribute("aria-pressed", MAP_LAYERS[k] ? "true" : "false");
+  });
+  if (!MAP) return;
+  Object.entries(BASE_TILE_LAYERS).forEach(([k, layer]) => {
+    if (!layer) return;
+    const active = k === MAP_BASE;
+    if (active && (!MAP.hasLayer || !MAP.hasLayer(layer))) {
+      MAP.addLayer(layer);
+    } else if (!active && MAP.hasLayer && MAP.hasLayer(layer)) {
+      MAP.removeLayer(layer);
+    }
+  });
+  if (ROADS_OVERLAY_LAYER) {
+    const showRoads = Boolean(MAP_LAYERS.roads);
+    if (showRoads && (!MAP.hasLayer || !MAP.hasLayer(ROADS_OVERLAY_LAYER))) {
+      MAP.addLayer(ROADS_OVERLAY_LAYER);
+    } else if (!showRoads && MAP.hasLayer && MAP.hasLayer(ROADS_OVERLAY_LAYER)) {
+      MAP.removeLayer(ROADS_OVERLAY_LAYER);
+    }
+  }
+}
+
+function setMapBase(baseKey) {
+  if (!["vias", "osm", "satelite"].includes(baseKey)) return;
+  MAP_BASE = baseKey;
+  MAP_LAYERS.roads = baseKey !== "osm";
+  applyMapBaseAndOverlays();
+  if (typeof refreshAll === "function") refreshAll(false);
+  const baseNames = {
+    vias: "Vista de vías activada",
+    osm: "Mapa estándar OpenStreetMap activado",
+    satelite: "Vista satélite con red vial activada",
+  };
+  announce(baseNames[baseKey] || "Vista del mapa actualizada");
+}
+
+function toggleMapLayer(layerKey) {
+  if (!Object.prototype.hasOwnProperty.call(MAP_LAYERS, layerKey)) return;
+  MAP_LAYERS[layerKey] = !MAP_LAYERS[layerKey];
+  applyMapBaseAndOverlays();
+  if (typeof refreshAll === "function") refreshAll(false);
+  const labels = {
+    cantons: "Capa de cantones",
+    risk: "Capa de riesgo por cantón",
+    roads: "Capa de red vial de referencia",
+  };
+  announce(`${labels[layerKey]} ${MAP_LAYERS[layerKey] ? "activada" : "ocultada"}`);
+}
+
+function updateCantonLabels() {
+  if (!MAP) return;
+  if (CANTON_LABEL_LAYER && MAP.removeLayer) {
+    MAP.removeLayer(CANTON_LABEL_LAYER);
+    CANTON_LABEL_LAYER = null;
+  }
+  if (!MAP_LAYERS.cantons || !CANTON_BOUNDARY_LAYER || typeof L === "undefined" || !L.layerGroup || !L.marker || !L.divIcon) {
+    return;
+  }
+  const zoom = typeof MAP.getZoom === "function" ? MAP.getZoom() : 7;
+  const viewBounds = typeof MAP.getBounds === "function" ? MAP.getBounds() : null;
+  const regionEl = document.getElementById("ctrl-region");
+  const provEl = document.getElementById("ctrl-prov");
+  const filtered = (regionEl && regionEl.value !== "Todas") || (provEl && provEl.value !== "Todas");
+  const group = L.layerGroup();
+  const maxLabels = 60;
+  let added = 0;
+
+  const layers = typeof CANTON_BOUNDARY_LAYER.getLayers === "function" ? CANTON_BOUNDARY_LAYER.getLayers() : [];
+  const placedPts = [];
+  const orderedLayers = [...layers].sort((a, b) => {
+    const ap = a && a.feature && a.feature.properties && a.feature.properties.pcode === SELECTED_PCODE ? 0 : 1;
+    const bp = b && b.feature && b.feature.properties && b.feature.properties.pcode === SELECTED_PCODE ? 0 : 1;
+    return ap - bp;
+  });
+  orderedLayers.forEach(layer => {
+    const feat = layer && layer.feature;
+    const props = feat && feat.properties;
+    if (!props || !props.pcode) return;
+    const pcode = props.pcode;
+    const isSel = pcode === SELECTED_PCODE;
+    const inFilter = !LAST_ALLOWED_SET || LAST_ALLOWED_SET.has(pcode);
+    if (!isSel && (!inFilter || (!filtered && zoom < 8))) return;
+    if (!isSel && added >= maxLabels) return;
+    if (typeof layer.getBounds !== "function") return;
+    const bounds = layer.getBounds();
+    if (!bounds || typeof bounds.getCenter !== "function") return;
+    const center = bounds.getCenter();
+    if (!isSel && viewBounds && typeof viewBounds.contains === "function" && !viewBounds.contains(center)) return;
+    const cName = (SITE && SITE.cantons && SITE.cantons[pcode] && SITE.cantons[pcode].canton) || props.canton || pcode;
+    if (typeof MAP.latLngToContainerPoint === "function") {
+      const pt = MAP.latLngToContainerPoint(center);
+      const halfW = Math.max(32, Math.min(72, cName.length * 3.6 + 10));
+      if (!isSel && placedPts.some(p => Math.abs(pt.x - p.x) < p.hw + halfW && Math.abs(pt.y - p.y) < 22)) {
+        return;
+      }
+      placedPts.push({ x: pt.x, y: pt.y, hw: halfW });
+    }
+    const cls = isSel ? "canton-lbl-pill canton-lbl-sel" : "canton-lbl-pill";
+    const icon = L.divIcon({
+      className: "canton-lbl-wrap",
+      html: `<span class="${cls}">${escHtml(cName)}</span>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+    L.marker(center, {
+      interactive: false,
+      keyboard: false,
+      pane: "cantonsPane",
+      icon,
+    }).addTo(group);
+    added += 1;
+  });
+
+  CANTON_LABEL_LAYER = group;
+  if (typeof MAP.addLayer === "function") MAP.addLayer(CANTON_LABEL_LAYER);
+  else group.addTo(MAP);
+}
+
 function initMap() {
   if (typeof L === "undefined" || !L || !L.map) return;
   MAP = L.map("map", { center: [-1.65, -78.8], zoom: 7 });
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"
-  }).addTo(MAP);
+  if (typeof MAP.createPane === "function") {
+    const riskPane = MAP.createPane("riskPane");
+    if (riskPane && riskPane.style) riskPane.style.zIndex = "410";
+    const cantonsPane = MAP.createPane("cantonsPane");
+    if (cantonsPane && cantonsPane.style) cantonsPane.style.zIndex = "430";
+    const roadsPane = MAP.createPane("roadsPane");
+    if (roadsPane && roadsPane.style) {
+      roadsPane.style.zIndex = "450";
+      roadsPane.style.pointerEvents = "none";
+    }
+  }
+  const viasLayer = L.tileLayer(TILE_VIAS_URL, {
+    maxZoom: 18,
+    attribution: "Tiles &copy; Esri &mdash; Source: Esri, TomTom, Garmin, FAO, NOAA, USGS, OpenStreetMap contributors",
+  });
+  const osmLayer = L.tileLayer(TILE_OSM_URL, {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap contributors",
+  });
+  const satLayer = L.tileLayer(TILE_SAT_URL, {
+    maxZoom: 18,
+    attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics",
+  });
+  BASE_TILE_LAYERS = { vias: viasLayer, osm: osmLayer, satelite: satLayer };
+
+  if (typeof L.layerGroup === "function") {
+    const roadsTile = L.tileLayer(TILE_ROADS_OVERLAY_URL, {
+      maxZoom: 18,
+      pane: "roadsPane",
+      opacity: 0.92,
+      attribution: "Roads &copy; Esri",
+    });
+    const placesTile = L.tileLayer(TILE_PLACES_OVERLAY_URL, {
+      maxZoom: 18,
+      pane: "roadsPane",
+      opacity: 0.95,
+      attribution: "Labels &copy; Esri",
+    });
+    ROADS_OVERLAY_LAYER = L.layerGroup([roadsTile, placesTile]);
+  }
+  applyMapBaseAndOverlays();
+  if (typeof MAP.on === "function") {
+    MAP.on("zoomend moveend", updateCantonLabels);
+  }
   const legend = L.control({ position: "bottomleft" });
   legend.onAdd = () => {
     const div = L.DomUtil.create("div", "legend");
@@ -2038,7 +2319,9 @@ function initMap() {
       `<span class="sw" style="background:#15803d"></span>● Verde 1/4 · Bajo<br>` +
       `<span class="sw" style="background:#a16207"></span>▲ Amarillo 2/4 · Precaución<br>` +
       `<span class="sw" style="background:#c2410c"></span>◆ Naranja 3/4 · Atención alta<br>` +
-      `<span class="sw" style="background:#b91c1c"></span>⚠ Rojo 4/4 · Prioridad alta de preparación`;
+      `<span class="sw" style="background:#b91c1c"></span>⚠ Rojo 4/4 · Prioridad alta de preparación<br>` +
+      `<span class="sw-line"></span>Capa de cantones (221 + 3 ZND)<br>` +
+      `<span class="sw-road"></span>Red vial de referencia`;
     return div;
   };
   legend.addTo(MAP);
@@ -2105,38 +2388,91 @@ function refreshAll(zoomToSelected = false) {
 
   if (MAP && GEO && typeof L !== "undefined" && L && L.geoJSON && !isQuickMode()) {
     const allowedSet = new Set(rows.map(r => r.pcode));
-    if (GEO_LAYER) MAP.removeLayer(GEO_LAYER);
+    LAST_ALLOWED_SET = allowedSet;
+    LAST_SELECTED_BOUNDS = null;
+    if (GEO_LAYER && MAP.removeLayer) { MAP.removeLayer(GEO_LAYER); GEO_LAYER = null; }
+    if (CANTON_BOUNDARY_LAYER && MAP.removeLayer) { MAP.removeLayer(CANTON_BOUNDARY_LAYER); CANTON_BOUNDARY_LAYER = null; }
+    if (CANTON_LABEL_LAYER && MAP.removeLayer) { MAP.removeLayer(CANTON_LABEL_LAYER); CANTON_LABEL_LAYER = null; }
+
     let targetLayer = null;
     const dashMap = { Verde: "", Amarillo: "4 3", Naranja: "8 3 2 3", Rojo: "" };
-    GEO_LAYER = L.geoJSON(GEO, {
-      style: feat => {
-        const pcode = feat.properties.pcode;
-        const r = riskMap[pcode];
-        const inFilter = allowedSet.has(pcode);
-        const isSel = pcode === SELECTED_PCODE;
-        const lvl = r ? r[1] : "";
-        return {
-          fillColor: inFilter ? ((r && TIER_COLORS[lvl]) || "#cbd5e1") : "#e2e8f0",
-          color: isSel ? "#0f172a" : (lvl === "Rojo" ? "#7f1d1d" : "#334155"),
-          weight: isSel ? 3.2 : (lvl === "Rojo" ? 1.5 : 0.7),
-          dashArray: isSel ? "" : (dashMap[lvl] || ""),
-          fillOpacity: inFilter ? (isSel ? 0.9 : 0.72) : 0.16
-        };
-      },
-      onEachFeature: (feat, layer) => {
-        const pcode = feat.properties.pcode;
-        const c = SITE.cantons[pcode], r = riskMap[pcode];
-        if (pcode === SELECTED_PCODE) targetLayer = layer;
-        const levelLbl = mode === "event" ? `Índice histórico (${period})` : "Nivel preventivo";
-        const rainLbl = mode === "event" ? "Anomalía pico" : "Lluvia extra";
-        const tip = c && r
-          ? `<strong>${escHtml(c.canton)}</strong> (${escHtml(c.provincia)})<br>${levelLbl}: <b>${TIER_SYMBOLS[r[1]] || ""} ${r[1]} ${TIER_RANK[r[1]] || ""}</b> (${fmtNum(r[0], 1)}/100)<br>${rainLbl}: ${fmtSign(r[3], 0)} mm`
-          : escHtml(feat.properties.canton);
-        layer.bindTooltip(tip, { sticky: true });
+    const bindCantonInteraction = (feat, layer) => {
+      const pcode = feat.properties.pcode;
+      const c = SITE.cantons[pcode], r = riskMap[pcode];
+      if (pcode === SELECTED_PCODE) {
+        targetLayer = layer;
+        if (typeof layer.getBounds === "function") LAST_SELECTED_BOUNDS = layer.getBounds();
+      }
+      const levelLbl = mode === "event" ? `Índice histórico (${period})` : "Nivel preventivo";
+      const rainLbl = mode === "event" ? "Anomalía pico" : "Lluvia extra";
+      const tip = c && r
+        ? `<strong>${escHtml(c.canton)}</strong> (${escHtml(c.provincia)})<br>${levelLbl}: <b>${TIER_SYMBOLS[r[1]] || ""} ${r[1]} ${TIER_RANK[r[1]] || ""}</b> (${fmtNum(r[0], 1)}/100)<br>${rainLbl}: ${fmtSign(r[3], 0)} mm`
+        : escHtml(feat.properties.canton);
+      if (typeof layer.bindTooltip === "function") layer.bindTooltip(tip, { sticky: true });
+      if (typeof layer.on === "function") {
         layer.on("click", () => { SELECTED_PCODE = pcode; ACTIVE_ALIAS_INFO = null; refreshAll(false); });
       }
-    }).addTo(MAP);
-    if (zoomToSelected && targetLayer) MAP.fitBounds(targetLayer.getBounds(), { maxZoom: 10, padding: [26, 26] });
+    };
+
+    if (MAP_LAYERS.risk) {
+      const baseFill = MAP_LAYERS.roads ? 0.44 : 0.68;
+      const selFill = MAP_LAYERS.roads ? 0.60 : 0.86;
+      GEO_LAYER = L.geoJSON(GEO, {
+        pane: "riskPane",
+        style: feat => {
+          const pcode = feat.properties.pcode;
+          const r = riskMap[pcode];
+          const inFilter = allowedSet.has(pcode);
+          const isSel = pcode === SELECTED_PCODE;
+          const lvl = r ? r[1] : "";
+          return {
+            fillColor: inFilter ? ((r && TIER_COLORS[lvl]) || "#cbd5e1") : "#e2e8f0",
+            color: isSel ? "#0f172a" : (MAP_LAYERS.cantons ? "transparent" : (lvl === "Rojo" ? "#7f1d1d" : "#334155")),
+            weight: isSel ? 2.6 : (MAP_LAYERS.cantons ? 0 : (lvl === "Rojo" ? 1.5 : 0.7)),
+            dashArray: isSel ? "" : (MAP_LAYERS.cantons ? "" : (dashMap[lvl] || "")),
+            fillOpacity: inFilter ? (isSel ? selFill : baseFill) : 0.14
+          };
+        },
+        onEachFeature: bindCantonInteraction
+      }).addTo(MAP);
+    }
+
+    if (MAP_LAYERS.cantons) {
+      const strokeBase = MAP_BASE === "satelite" ? "#f8fafc" : "#1e293b";
+      const interactiveBoundary = !MAP_LAYERS.risk;
+      CANTON_BOUNDARY_LAYER = L.geoJSON(GEO, {
+        pane: "cantonsPane",
+        interactive: interactiveBoundary,
+        style: feat => {
+          const pcode = feat.properties.pcode;
+          const r = riskMap[pcode];
+          const inFilter = allowedSet.has(pcode);
+          const isSel = pcode === SELECTED_PCODE;
+          const lvl = r ? r[1] : "";
+          return {
+            fill: interactiveBoundary,
+            fillColor: "#000000",
+            fillOpacity: interactiveBoundary ? 0.01 : 0,
+            color: isSel ? (MAP_BASE === "satelite" ? "#fde047" : "#0c4a6e") : (inFilter ? strokeBase : "#64748b"),
+            weight: isSel ? 3.4 : (inFilter ? 1.35 : 0.6),
+            dashArray: isSel ? "" : (MAP_LAYERS.risk && inFilter ? (dashMap[lvl] || "") : ""),
+            opacity: inFilter ? 0.92 : 0.35
+          };
+        },
+        onEachFeature: (feat, layer) => {
+          if (feat.properties.pcode === SELECTED_PCODE && !targetLayer) {
+            targetLayer = layer;
+            if (typeof layer.getBounds === "function") LAST_SELECTED_BOUNDS = layer.getBounds();
+          }
+          if (interactiveBoundary) bindCantonInteraction(feat, layer);
+        }
+      }).addTo(MAP);
+      updateCantonLabels();
+    }
+
+    if (zoomToSelected && targetLayer && typeof targetLayer.getBounds === "function" && typeof MAP.fitBounds === "function") {
+      MAP.fitBounds(targetLayer.getBounds(), { maxZoom: 10, padding: [26, 26] });
+    }
   }
 
   document.getElementById("top-table-body").innerHTML = rows.slice(0, 15).map((r, i) => `
