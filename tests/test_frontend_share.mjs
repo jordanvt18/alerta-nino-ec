@@ -575,8 +575,16 @@ function makeMockElement(id, initialValue = "") {
     addEventListener(type, fn) {
       (listeners[type] ||= []).push(fn);
     },
-    trigger(type) {
-      (listeners[type] || []).forEach((fn) => fn({ target: el }));
+    trigger(type, extra = {}) {
+      let defaultPrevented = false;
+      const evt = {
+        target: el,
+        preventDefault() { defaultPrevented = true; },
+        stopPropagation() {},
+        ...extra,
+      };
+      (listeners[type] || []).forEach((fn) => fn(evt));
+      return { defaultPrevented };
     },
     querySelectorAll() {
       return [];
@@ -672,6 +680,7 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
   const openedUrls = [];
   const copiedTexts = [];
   const pdfEvents = [];
+  const scrollCalls = [];
   let savedFile = null;
 
   class MockJsPDF {
@@ -803,7 +812,10 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
     },
     window: {
       location: locationObj,
-      scrollTo() {},
+      scrollTo(arg) {
+        scrollCalls.push(arg);
+      },
+      matchMedia: fixtureOpts.matchMedia,
       history: {
         replaceState(_s, _t, url) {
           const parsed = new URL(url, "https://jordanvt18.github.io");
@@ -983,6 +995,7 @@ function createSandbox(initialSearch = "", fixtureOpts = {}) {
     openedUrls,
     copiedTexts,
     pdfEvents,
+    scrollCalls,
     getSavedFile: () => savedFile,
     setState(pcode, profile, mode = "operational", period = "peak_1_3m", model = "Ensemble (GB + TFT)") {
       elements["ctrl-mode"].value = mode;
@@ -1658,6 +1671,135 @@ test("cascading region/province/canton filters, auto-zoom on selection/click, an
     { center: [-1.65, -78.8], zoom: 7 },
   );
 });
+
+test("getSearchSuggestions() ranks empty, accented, alias, and no-match queries; combobox keyboard flow works", () => {
+  const ctx = createSandbox();
+  ctx.elements["ctrl-search"].setAttribute("list", "canton-datalist");
+  vm.runInNewContext("setupControls(); readUrlState(); refreshAll(false);", ctx.sandbox);
+
+  // Native datalist detached once ARIA 1.2 listbox listeners are active
+  assert.equal(ctx.elements["ctrl-search"].getAttribute("list"), null);
+
+  // Empty query returns featured highest-risk cantons descending
+  const emptyRes = JSON.parse(vm.runInNewContext("JSON.stringify(getSearchSuggestions('', 5))", ctx.sandbox));
+  assert.ok(emptyRes.length >= 3);
+  assert.equal(emptyRes[0].pcode, "EC0907");
+  assert.ok(emptyRes[0].risk >= emptyRes[1].risk);
+
+  // Accented and unaccented queries rank Durán identically
+  const duranPlain = JSON.parse(vm.runInNewContext("JSON.stringify(getSearchSuggestions('duran', 5))", ctx.sandbox));
+  const duranAcc = JSON.parse(vm.runInNewContext("JSON.stringify(getSearchSuggestions('Durán', 5))", ctx.sandbox));
+  assert.equal(duranPlain[0].pcode, "EC0907");
+  assert.equal(duranAcc[0].pcode, "EC0907");
+
+  // Locality alias Pechiche resolves to Santa Elena (EC2401) with cantonal subtitle
+  const pechRes = JSON.parse(vm.runInNewContext("JSON.stringify(getSearchSuggestions('pechiche', 5))", ctx.sandbox));
+  assert.equal(pechRes[0].type, "alias");
+  assert.equal(pechRes[0].pcode, "EC2401");
+  assert.ok(pechRes[0].subtitle.toLowerCase().includes("escala cantonal"));
+
+  // No-match returns empty array
+  const noneRes = JSON.parse(vm.runInNewContext("JSON.stringify(getSearchSuggestions('zzzxnoexist', 5))", ctx.sandbox));
+  assert.equal(noneRes.length, 0);
+
+  // Keyboard flow: open empty list, ArrowDown -> ArrowUp wrap
+  const searchEl = ctx.elements["ctrl-search"];
+  const listEl = ctx.elements["canton-search-results"];
+  const clearBtn = ctx.elements["btn-clear-search"];
+  const emptyResDefault = JSON.parse(vm.runInNewContext("JSON.stringify(getSearchSuggestions(''))", ctx.sandbox));
+  searchEl.trigger("focus");
+  assert.equal(searchEl.getAttribute("aria-expanded"), "true");
+  assert.equal(listEl.classList.contains("is-open"), true);
+  searchEl.trigger("keydown", { key: "ArrowDown" });
+  assert.equal(searchEl.getAttribute("aria-activedescendant"), "canton-opt-0");
+  searchEl.trigger("keydown", { key: "ArrowUp" });
+  assert.equal(searchEl.getAttribute("aria-activedescendant"), `canton-opt-${emptyResDefault.length - 1}`);
+
+  // Type 'pechiche' -> ArrowDown -> Enter selects EC2401 with alias caveat and closes listbox
+  searchEl.value = "pechiche";
+  searchEl.trigger("input");
+  assert.equal(clearBtn.hidden, false);
+  assert.equal(listEl.classList.contains("is-open"), true);
+  searchEl.trigger("keydown", { key: "ArrowDown" });
+  assert.equal(searchEl.getAttribute("aria-activedescendant"), "canton-opt-0");
+  const enterRes = searchEl.trigger("keydown", { key: "Enter" });
+  assert.equal(enterRes.defaultPrevented, true);
+  assert.equal(vm.runInNewContext("SELECTED_PCODE", ctx.sandbox), "EC2401");
+  assert.equal(ctx.elements["locality-alias-banner"].style.display, "block");
+  assert.ok(ctx.elements["locality-alias-banner"].textContent.toLowerCase().includes("escala cantonal"));
+  assert.equal(searchEl.getAttribute("aria-expanded"), "false");
+  assert.equal(searchEl.getAttribute("aria-activedescendant"), "");
+  assert.equal(listEl.classList.contains("is-open"), false);
+
+  // Escape closes open listbox; clear button empties search input and hides itself
+  searchEl.value = "duran";
+  searchEl.trigger("input");
+  assert.equal(listEl.classList.contains("is-open"), true);
+  searchEl.trigger("keydown", { key: "Escape" });
+  assert.equal(listEl.classList.contains("is-open"), false);
+  assert.equal(searchEl.getAttribute("aria-expanded"), "false");
+  clearBtn.trigger("click");
+  assert.equal(searchEl.value, "");
+  assert.equal(clearBtn.hidden, true);
+});
+
+test("prefersReducedMotion() switches scroll behavior from smooth to auto", () => {
+  for (const [reduce, expectedBehavior] of [
+    [false, "smooth"],
+    [true, "auto"],
+  ]) {
+    const ctx = createSandbox("", {
+      matchMedia: (q) => ({ matches: reduce && q === "(prefers-reduced-motion: reduce)" }),
+    });
+    const scrollIntoViewCalls = [];
+    let focusedTitle = false;
+    ctx.elements["top-table-title"].scrollIntoView = (opts) => scrollIntoViewCalls.push(opts);
+    ctx.elements["top-table-title"].focus = () => { focusedTitle = true; };
+
+    const tableBtn = makeMockElement("tbl-btn-guayaquil");
+    tableBtn.dataset = { pcode: "EC0901" };
+    ctx.sandbox.document.querySelectorAll = (sel) => (sel === "#top-table-body .tbl-canton-btn" ? [tableBtn] : []);
+
+    vm.runInNewContext("setupControls(); readUrlState(); refreshAll(false);", ctx.sandbox);
+    assert.equal(vm.runInNewContext("prefersReducedMotion()", ctx.sandbox), reduce);
+
+    // Table canton click uses window.scrollTo with expected behavior
+    tableBtn.trigger("click");
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(ctx.scrollCalls[0])),
+      { top: 120, behavior: expectedBehavior },
+    );
+
+    // Jump-to-table pill uses scrollIntoView with expected behavior and focuses #top-table-title
+    ctx.elements["btn-jump-to-table"].trigger("click");
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(scrollIntoViewCalls[0])),
+      { behavior: expectedBehavior, block: "start" },
+    );
+    assert.equal(focusedTitle, true);
+  }
+});
+
+test("ctx-more-details stays closed on default URL and auto-opens for exposicion/entorno overrides", () => {
+  const ctxDefault = createSandbox("");
+  vm.runInNewContext("setupControls(); readUrlState();", ctxDefault.sandbox);
+  assert.equal(ctxDefault.elements["ctx-more-details"].open, undefined);
+  assert.equal(ctxDefault.elements["ctx-more-details"].getAttribute("open"), null);
+  assert.equal(ctxDefault.elements["ctx-more-state"].textContent, "Auto · Auto");
+
+  const ctxExp = createSandbox("?exposicion=ladera");
+  vm.runInNewContext("setupControls(); readUrlState();", ctxExp.sandbox);
+  assert.equal(ctxExp.elements["ctx-more-details"].open, true);
+  assert.equal(ctxExp.elements["ctx-more-details"].getAttribute("open"), "");
+  assert.equal(ctxExp.elements["ctx-more-state"].textContent, "Auto · Ladera");
+
+  const ctxEnv = createSandbox("?entorno=rural");
+  vm.runInNewContext("setupControls(); readUrlState();", ctxEnv.sandbox);
+  assert.equal(ctxEnv.elements["ctx-more-details"].open, true);
+  assert.equal(ctxEnv.elements["ctx-more-details"].getAttribute("open"), "");
+  assert.equal(ctxEnv.elements["ctx-more-state"].textContent, "Rural · Auto");
+});
+
 
 
 

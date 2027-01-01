@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from alerta_nino_ec.config import DEFAULT_PATHS
@@ -521,3 +522,139 @@ def test_template_map_roads_view_and_cantons_layer_markup(tmp_path: Path) -> Non
     low = html.lower()
     for phrase in ("sin peligro", "sin riesgo", "vía segura garantizada"):
         assert phrase not in low, f"Found banned phrase {phrase!r} in built HTML"
+
+
+def _hex_relative_luminance(hex_color: str) -> float:
+    h = hex_color.lstrip("#")
+    assert len(h) == 6, f"Expected 6-digit hex color, got {hex_color!r}"
+    channels = []
+    for i in (0, 2, 4):
+        c = int(h[i : i + 2], 16) / 255.0
+        channels.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def _wcag_contrast_ratio(fg: str, bg: str) -> float:
+    l1 = _hex_relative_luminance(fg)
+    l2 = _hex_relative_luminance(bg)
+    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+
+
+def test_template_hig_motion_accessibility_contrast_and_guards() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    template_path = repo_root / "src" / "alerta_nino_ec" / "pages" / "template.html"
+    docs_index_path = repo_root / "docs" / "index.html"
+    html = template_path.read_text(encoding="utf-8")
+    assert docs_index_path.read_text(encoding="utf-8") == html
+
+    style_match = re.search(r"<style>([\s\S]*?)</style>", html)
+    assert style_match is not None
+    css = style_match.group(1)
+
+    root_match = re.search(r":root\s*\{([\s\S]*?)\}", css)
+    assert root_match is not None
+    tokens = dict(re.findall(r"(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;", root_match.group(1)))
+
+    # Text tokens >= 4.5:1 (WCAG AA)
+    text_pairs = [
+        ("--text", "--bg"),
+        ("--text", "--surface"),
+        ("--text", "--soft"),
+        ("--muted", "--bg"),
+        ("--muted", "--surface"),
+        ("--muted", "--soft"),
+        ("--placeholder", "--surface"),
+        ("--ocean", "--surface"),
+        ("--sky-aa", "--surface"),
+        ("--verde-ink", "--verde-bg"),
+        ("--amarillo-ink", "--amarillo-bg"),
+        ("--naranja-ink", "--naranja-bg"),
+        ("--rojo-ink", "--rojo-bg"),
+    ]
+    for fg_tok, bg_tok in text_pairs:
+        ratio = _wcag_contrast_ratio(tokens[fg_tok], tokens[bg_tok])
+        assert ratio >= 4.5, f"{fg_tok} on {bg_tok} contrast {ratio:.2f}:1 < 4.5:1"
+
+    white_on_tokens = ("--navy", "--ocean", "--btn-wa-bg", "--btn-pdf-bg", "--btn-emg-bg")
+    for bg_tok in white_on_tokens:
+        ratio = _wcag_contrast_ratio("#ffffff", tokens[bg_tok])
+        assert ratio >= 4.5, f"#ffffff on {bg_tok} contrast {ratio:.2f}:1 < 4.5:1"
+
+    # Interactive control border >= 3.0:1 (WCAG 1.4.11 non-text contrast)
+    for bg_tok in ("--bg", "--surface", "--soft"):
+        ratio = _wcag_contrast_ratio(tokens["--ctrl-border"], tokens[bg_tok])
+        assert ratio >= 3.0, f"--ctrl-border on {bg_tok} contrast {ratio:.2f}:1 < 3.0:1"
+    assert _wcag_contrast_ratio("#b45309", "#fffbeb") >= 3.0
+
+    # Verification bar border, opaque tier badge, crisp static lights (no neon glow)
+    assert "border-bottom: 2px solid #b45309;" in css
+    assert "box-shadow: 0 0 8px" not in css
+    assert "box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65);" in css
+    badge_tier_block = re.search(r"\.badge-tier\s*\{([^}]*)\}", css)
+    assert badge_tier_block and "background: #ffffff;" in badge_tier_block.group(1)
+
+    # Required HIG, Motion, Combobox, Progressive Disclosure, Wayfinding, and A11y tokens
+    for token in (
+        'id="search-combo"',
+        'role="combobox"',
+        'aria-autocomplete="list"',
+        'aria-controls="canton-search-results"',
+        'aria-activedescendant=""',
+        'id="canton-search-results"',
+        'role="listbox"',
+        'id="btn-clear-search"',
+        'id="ctx-more-details"',
+        'id="ctx-more-state"',
+        'id="citizen-jump-nav"',
+        'id="btn-jump-to-table"',
+        'id="official-channels-section"',
+        'class="avoid-signs-grid"',
+        'class="sem-copy"',
+        "tabular-nums",
+        "min-height: 44px;",
+        "max-width: 72ch;",
+        "prefers-reduced-motion: reduce",
+        "prefers-reduced-transparency: reduce",
+        "prefers-contrast: more",
+        "--ease-out-fluid:",
+        "--dur-press:",
+        "--dur-ui:",
+        "function prefersReducedMotion()",
+        "function getSearchSuggestions(",
+    ):
+        assert token in html, f"Missing HIG/Motion/A11y token: {token}"
+
+    # Single trailing inline script ending with init();
+    scripts = re.findall(r"<script>([\s\S]*?)</script>", html)
+    assert len(scripts) == 1
+    assert scripts[0].rstrip().endswith("\ninit();")
+
+    # Zero active backdrop-filter/blur, @keyframes, external font/icon CDNs, or Apple marks
+    active_blur = [
+        val.strip()
+        for val in re.findall(r"backdrop-filter\s*:\s*([^;}\n]+)", html, flags=re.IGNORECASE)
+        if val.strip().lower() != "none"
+    ]
+    assert active_blur == [], f"Found active backdrop-filter: {active_blur}"
+    assert "blur(" not in css.lower()
+    assert "@keyframes" not in html.lower()
+
+    low = html.lower()
+    for banned in (
+        "fonts.googleapis",
+        "fonts.gstatic",
+        "fontawesome",
+        "font-awesome",
+        "sf pro",
+        "apple-logo",
+    ):
+        assert banned not in low, f"Forbidden token found in template.html: {banned!r}"
+
+    # Static exclusion rule for risk/alert surfaces
+    static_block = re.search(
+        r"\.verif-bar[\s\S]*?animation:\s*none\s*!important;\s*transition:\s*none\s*!important;",
+        css,
+    )
+    assert static_block is not None
+    for cls in (".semaforo-box", ".light", ".badge-tier", ".avoid-box", ".signs-box", ".count-box"):
+        assert cls in static_block.group(0), f"Missing {cls} in static alert exclusion rule"

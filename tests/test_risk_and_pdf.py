@@ -594,8 +594,9 @@ def test_pdf_historical_mode_excludes_future_forecast_and_current_enso() -> None
     assert "+2.64" in p1_97
     assert "2.73" not in all_97 and "5.68" not in all_97
     assert "Pronóstico mensual" not in all_97
-    assert "Dic 2026" not in all_97 and "Ene 2027" not in all_97
-    assert "2027-01" not in all_97 and "2027-02" not in all_97
+    all_97_no_gen = re.sub(r"Generado:\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}\s*UTC", "", all_97)
+    assert "Dic 2026" not in all_97_no_gen and "Ene 2027" not in all_97_no_gen
+    assert "2027-01" not in all_97_no_gen and "2027-02" not in all_97_no_gen
     assert "Ejercicio Histórico" in p2_97
     expected_97_url = build_share_url(
         "EC0901", perfil="gad", mode="event", evento="1997-98", modelo="Ensemble (GB + TFT)"
@@ -626,8 +627,9 @@ def test_pdf_historical_mode_excludes_future_forecast_and_current_enso() -> None
     assert "No disponible" in p1_15
     assert "2.73" not in all_15 and "5.68" not in all_15
     assert "Pronóstico mensual" not in all_15
-    assert "Dic 2026" not in all_15 and "Ene 2027" not in all_15
-    assert "2027-01" not in all_15 and "2027-02" not in all_15
+    all_15_no_gen = re.sub(r"Generado:\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}\s*UTC", "", all_15)
+    assert "Dic 2026" not in all_15_no_gen and "Ene 2027" not in all_15_no_gen
+    assert "2027-01" not in all_15_no_gen and "2027-02" not in all_15_no_gen
     assert "solo está disponible en modo operativo" in p1_15
     expected_15_url = build_share_url(
         "EC0901",
