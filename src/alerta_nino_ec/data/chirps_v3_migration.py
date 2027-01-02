@@ -642,18 +642,121 @@ def compare_chirps_v2_vs_v3(
                 "v3_pooled_bias_mm": xv3["pooled_bias_mm"],
             }
 
-    cantonal_drift: dict[str, Any] | None = None
-    if v2_cant is not None and v3_cant is not None and not v2_cant.empty and not v3_cant.empty:
-        c2 = v2_cant.groupby("station_id")["precip_mm"].mean().rename("v2_mean")
-        c3 = v3_cant.groupby("station_id")["precip_mm"].mean().rename("v3_mean")
-        cc = pd.concat([c2, c3], axis=1).dropna()
-        if len(cc) >= 3:
-            c_pr, c_sr = _safe_corr(cc["v2_mean"].to_numpy(), cc["v3_mean"].to_numpy())
-            cantonal_drift = {
-                "cantons_compared": int(len(cc)),
-                "mean_pearson_r": c_pr,
-                "mean_spearman_r": c_sr,
+    # Per-province leak-free climatology summary
+    prov_clim_rows: list[dict[str, Any]] = []
+    for pid, grp in clim_cmp.groupby("station_id"):
+        pname, preg = ECUADOR_PROVINCES.get(str(pid), (str(pid), "Otro"))
+        prov_clim_rows.append(
+            {
+                "station_id": str(pid),
+                "provincia": pname,
+                "region": preg,
+                "v2_annual_mean_mm": round(float(grp["clim_mean_mm_v2"].sum()), 1),
+                "v3_annual_mean_mm": round(float(grp["clim_mean_mm_v3"].sum()), 1),
+                "bias_mm_per_month": round(float(grp["mean_diff_mm"].mean()), 2),
+                "bias_pct": round(float(grp["mean_rel_pct"].mean()), 2),
+                "mean_std_ratio": round(float(grp["std_ratio"].mean()), 3),
             }
+        )
+    climatology_shift["by_province"] = sorted(prov_clim_rows, key=lambda r: r["station_id"])
+
+    cantonal_drift: dict[str, Any] | None = None
+    galapagos_diag: dict[str, Any] = {}
+    if v2_cant is not None and v3_cant is not None and not v2_cant.empty and not v3_cant.empty:
+        c2 = v2_cant.copy()
+        c3 = v3_cant.copy()
+        c2["date"] = pd.to_datetime(c2["date"])
+        c3["date"] = pd.to_datetime(c3["date"])
+        c_merged = c2[["station_id", "date", "precip_mm"]].merge(
+            c3[["station_id", "date", "precip_mm"]],
+            on=["station_id", "date"],
+            suffixes=("_v2", "_v3"),
+            how="inner",
+        )
+        c2_means = c2.groupby("station_id")["precip_mm"].mean().rename("v2_mean")
+        c3_means = c3.groupby("station_id")["precip_mm"].mean().rename("v3_mean")
+        cc = pd.concat([c2_means, c3_means], axis=1).dropna()
+        v2_ids = set(c2["station_id"].astype(str).unique())
+        v3_ids = set(c3["station_id"].astype(str).unique())
+        new_in_v3 = sorted(v3_ids - v2_ids)
+        missing_in_v3 = sorted(v2_ids - v3_ids)
+
+        if len(cc) >= 3 and not c_merged.empty:
+            c_pr, c_sr = _safe_corr(cc["v2_mean"].to_numpy(), cc["v3_mean"].to_numpy())
+            m_pr, m_sr = _safe_corr(
+                c_merged["precip_mm_v2"].to_numpy(), c_merged["precip_mm_v3"].to_numpy()
+            )
+            diff_c = c_merged["precip_mm_v3"] - c_merged["precip_mm_v2"]
+            cantonal_drift = {
+                "cantons_v2": len(v2_ids),
+                "cantons_v3": len(v3_ids),
+                "cantons_compared": int(len(cc)),
+                "paired_canton_months": int(len(c_merged)),
+                "spatial_mean_pearson_r": c_pr,
+                "spatial_mean_spearman_r": c_sr,
+                "paired_monthly_pearson_r": m_pr,
+                "paired_monthly_spearman_r": m_sr,
+                "paired_bias_mm": round(float(diff_c.mean()), 2),
+                "paired_mae_mm": round(float(diff_c.abs().mean()), 2),
+                "newly_covered_in_v3": new_in_v3,
+                "missing_from_v3": missing_in_v3,
+            }
+        # Galápagos cantonal breakdown
+        gal_cant_rows: list[dict[str, Any]] = []
+        for gcode in sorted(x for x in v3_ids if x.startswith("EC20")):
+            sub_g3 = c3[c3["station_id"] == gcode]
+            sub_gm = c_merged[c_merged["station_id"] == gcode]
+            g_pr, g_sr = (
+                _safe_corr(sub_gm["precip_mm_v2"].to_numpy(), sub_gm["precip_mm_v3"].to_numpy())
+                if not sub_gm.empty
+                else (0.0, 0.0)
+            )
+            gal_cant_rows.append(
+                {
+                    "station_id": gcode,
+                    "v2_mean_mm": (
+                        round(float(sub_gm["precip_mm_v2"].mean()), 2) if not sub_gm.empty else None
+                    ),
+                    "v3_mean_mm": round(float(sub_g3["precip_mm"].mean()), 2),
+                    "pearson_r": g_pr,
+                    "spearman_r": g_sr,
+                    "nodata_fraction": (
+                        round(float(sub_g3["nodata_fraction"].mean()), 4)
+                        if "nodata_fraction" in sub_g3.columns
+                        else None
+                    ),
+                    "n_valid_cells": (
+                        int(sub_g3["n_valid_cells"].median())
+                        if "n_valid_cells" in sub_g3.columns
+                        else None
+                    ),
+                }
+            )
+        galapagos_diag["cantons"] = gal_cant_rows
+
+    # Galápagos provincial summary
+    gal_p = merged[merged["station_id"] == "EC20"]
+    gal_p3 = v3[v3["station_id"] == "EC20"]
+    if not gal_p.empty:
+        gp_pr, gp_sr = _safe_corr(
+            gal_p["precip_mm_v2"].to_numpy(), gal_p["precip_mm_v3"].to_numpy()
+        )
+        galapagos_diag["province_EC20"] = {
+            "v2_mean_mm": round(float(gal_p["precip_mm_v2"].mean()), 2),
+            "v3_mean_mm": round(float(gal_p["precip_mm_v3"].mean()), 2),
+            "bias_mm": round(float((gal_p["precip_mm_v3"] - gal_p["precip_mm_v2"]).mean()), 2),
+            "paired_monthly_pearson_r": gp_pr,
+            "paired_monthly_spearman_r": gp_sr,
+            "anomaly_pearson_r": by_region_anom.get("Insular", {}).get("pearson_r"),
+            "nodata_fraction": (
+                round(float(gal_p3["nodata_fraction"].mean()), 4)
+                if "nodata_fraction" in gal_p3.columns
+                else None
+            ),
+            "n_valid_cells": (
+                int(gal_p3["n_valid_cells"].median()) if "n_valid_cells" in gal_p3.columns else None
+            ),
+        }
 
     return {
         "coverage": coverage,
@@ -669,24 +772,31 @@ def compare_chirps_v2_vs_v3(
             "by_region": by_region_anom,
         },
         "regional_bias": regional_bias,
+        "galapagos_diagnostics": galapagos_diag,
         "inamhi_xval_delta": xval_delta,
         "cantonal_drift": cantonal_drift,
     }
 
 
 def _extract_metric_row(
-    metrics_df: pd.DataFrame, slice_type: str, slice_value: str
+    metrics_df: pd.DataFrame,
+    slice_type: str,
+    slice_value: str,
+    model_name: str = "Ensemble (GB + TFT)",
 ) -> dict[str, float]:
-    """Extract Ensemble metrics for one slice row."""
+    """Extract evaluation metrics for one slice and model row."""
     sub = metrics_df[
         (metrics_df["slice_type"] == slice_type)
         & (metrics_df["slice_value"] == slice_value)
-        & (metrics_df["model"] == "Ensemble (GB + TFT)")
+        & (metrics_df["model"] == model_name)
     ]
     if sub.empty:
         return {}
     row = sub.iloc[0]
     return {
+        "n_samples": float(row.get("n_samples", 0.0)),
+        "mae_mm": float(row.get("mae_mm", 0.0)),
+        "rmse_mm": float(row.get("rmse_mm", 0.0)),
         "skill_score_mae": float(row.get("skill_score_mae", 0.0)),
         "skill_score_rmse": float(row.get("skill_score_rmse", 0.0)),
         "pearson_r": float(row.get("pearson_r", 0.0)),
@@ -698,26 +808,99 @@ def compare_backtest_skill_v2_vs_v3(
     v2_metrics: pd.DataFrame,
     v3_metrics: pd.DataFrame,
 ) -> dict[str, Any]:
-    """Compare parallel CHIRPS v2 vs v3 Ensemble holdout-event backtest metrics."""
-    targets = [
-        ("overall", "Todos"),
+    """Compare parallel CHIRPS v2 vs v3 Ensemble & Climatology metrics across all slices."""
+    overall_label = (
+        "Todos los eventos El Niño"
+        if "Todos los eventos El Niño" in set(v2_metrics["slice_value"].astype(str))
+        and "Todos los eventos El Niño" in set(v3_metrics["slice_value"].astype(str))
+        else "Todos"
+    )
+    targets: list[tuple[str, str]] = [
+        ("overall", overall_label),
+        ("costa_overall", "Costa (todos los eventos)"),
         ("region", "Costa"),
+        ("region", "Sierra"),
+        ("region", "Amazonía"),
+        ("region", "Insular"),
+        ("event", "1997-98"),
+        ("event", "2015-16"),
+        ("event", "2023-24"),
         ("costa_event", "Costa 1997-98"),
-    ]
+        ("costa_event", "Costa 2015-16"),
+        ("costa_event", "Costa 2023-24"),
+    ] + [("horizon", f"h={h}") for h in range(1, 7)]
+
     out: dict[str, Any] = {}
     for stype, sval in targets:
-        m2 = _extract_metric_row(v2_metrics, stype, sval)
-        m3 = _extract_metric_row(v3_metrics, stype, sval)
-        if m2 and m3:
-            key = f"{stype}:{sval}"
-            out[key] = {
-                "v2": m2,
-                "v3": m3,
-                "delta_skill_mae": round(m3["skill_score_mae"] - m2["skill_score_mae"], 4),
-                "delta_pearson_r": round(m3["pearson_r"] - m2["pearson_r"], 4),
-                "delta_hit_rate": round(m3["wet_extreme_hit_rate"] - m2["wet_extreme_hit_rate"], 4),
-            }
+        m2 = _extract_metric_row(v2_metrics, stype, sval, "Ensemble (GB + TFT)")
+        m3 = _extract_metric_row(v3_metrics, stype, sval, "Ensemble (GB + TFT)")
+        if not (m2 and m3):
+            continue
+        c2 = _extract_metric_row(v2_metrics, stype, sval, "Climatología")
+        c3 = _extract_metric_row(v3_metrics, stype, sval, "Climatología")
+        p2 = _extract_metric_row(v2_metrics, stype, sval, "Persistencia")
+        p3 = _extract_metric_row(v3_metrics, stype, sval, "Persistencia")
+        entry: dict[str, Any] = {
+            "v2": m2,
+            "v3": m3,
+            "delta_mae_mm": round(m3["mae_mm"] - m2["mae_mm"], 2),
+            "delta_skill_mae": round(m3["skill_score_mae"] - m2["skill_score_mae"], 4),
+            "delta_skill_rmse": round(m3["skill_score_rmse"] - m2["skill_score_rmse"], 4),
+            "delta_pearson_r": round(m3["pearson_r"] - m2["pearson_r"], 4),
+            "delta_hit_rate": round(m3["wet_extreme_hit_rate"] - m2["wet_extreme_hit_rate"], 4),
+        }
+        if c2 and c3:
+            entry["climatology_v2_mae_mm"] = c2["mae_mm"]
+            entry["climatology_v3_mae_mm"] = c3["mae_mm"]
+        if p2 and p3:
+            entry["persistence_v2_skill_mae"] = p2["skill_score_mae"]
+            entry["persistence_v3_skill_mae"] = p3["skill_score_mae"]
+        out[f"{stype}:{sval}"] = entry
     return out
+
+
+def compute_interval_diagnostics(backtest_df: pd.DataFrame) -> dict[str, Any]:
+    """Compute empirical prediction interval coverage and mean width across slices."""
+    if backtest_df.empty:
+        return {"overall": {}, "by_event": {}, "by_region": {}, "by_horizon": {}}
+
+    df = backtest_df.copy()
+    df["ens_lower_mm"] = 0.5 * (df["gb_lower_mm"] + df["tft_lower_mm"])
+    df["ens_upper_mm"] = 0.5 * (df["gb_upper_mm"] + df["tft_upper_mm"])
+
+    def _stats(sub: pd.DataFrame) -> dict[str, float]:
+        yt = sub["y_anom_mm"].to_numpy(dtype=float)
+        res: dict[str, float] = {"n_samples": float(len(yt))}
+        for key, lo_c, hi_c in (
+            ("gb", "gb_lower_mm", "gb_upper_mm"),
+            ("tft", "tft_lower_mm", "tft_upper_mm"),
+            ("ens", "ens_lower_mm", "ens_upper_mm"),
+        ):
+            lo = sub[lo_c].to_numpy(dtype=float)
+            hi = sub[hi_c].to_numpy(dtype=float)
+            res[f"{key}_coverage"] = round(float(np.mean((yt >= lo) & (yt <= hi))), 4)
+            res[f"{key}_mean_width_mm"] = round(float(np.mean(hi - lo)), 2)
+        return res
+
+    by_event = (
+        {str(ev): _stats(g) for ev, g in df.groupby("event_name")}
+        if "event_name" in df.columns
+        else {}
+    )
+    by_region = (
+        {str(rg): _stats(g) for rg, g in df.groupby("region")} if "region" in df.columns else {}
+    )
+    by_horizon = (
+        {f"h={int(h)}": _stats(g) for h, g in df.groupby("horizon")}
+        if "horizon" in df.columns
+        else {}
+    )
+    return {
+        "overall": _stats(df),
+        "by_event": by_event,
+        "by_region": by_region,
+        "by_horizon": by_horizon,
+    }
 
 
 def evaluate_cutover_readiness(
@@ -727,7 +910,7 @@ def evaluate_cutover_readiness(
     v3_freshness: FreshnessResult,
     checksum_verified: bool = True,
 ) -> CutoverReadinessReport:
-    """Evaluate all 8 objective CHIRPS v2-to-v3 cutover readiness gates."""
+    """Evaluate all 8 objective, strictly fail-closed CHIRPS v2-to-v3 cutover gates."""
     cov = comparison.get("coverage", {})
     clim = comparison.get("climatology_shift", {})
     anom = comparison.get("anomaly_agreement", {})
@@ -740,7 +923,8 @@ def evaluate_cutover_readiness(
         and len(str(snapshot_info.get("snapshot_sha256") or "")) == 64
     )
 
-    cant_ok = cov.get("v3_cantons") is None or int(cov["v3_cantons"]) >= 219
+    v3_cants = cov.get("v3_cantons")
+    cant_ok = v3_cants is not None and int(v3_cants) >= 219
     cov_ok = (
         int(cov.get("v3_provinces", 0)) == 24
         and str(cov.get("v3_start_date", "9999")) <= "1981-01-01"
@@ -752,11 +936,12 @@ def evaluate_cutover_readiness(
 
     fresh_ok = v3_freshness.status == "fresh"
 
+    required_regions = ("Costa", "Sierra", "Amazonía", "Insular")
+    missing_regions = [r for r in required_regions if r not in reg_anom]
     costa_r = float(reg_anom.get("Costa", {}).get("pearson_r", 0.0))
-    other_ok = all(
-        float(reg_anom.get(reg, {}).get("pearson_r", 0.0)) >= 0.80
+    other_ok = (not missing_regions) and all(
+        float(reg_anom[reg].get("pearson_r", 0.0)) >= 0.80
         for reg in ("Sierra", "Amazonía", "Insular")
-        if reg in reg_anom
     )
     anom_ok = (
         float(nat_anom.get("pearson_r", 0.0)) >= 0.85
@@ -771,6 +956,45 @@ def evaluate_cutover_readiness(
     clim_blocker_ok = (min_sd >= 0.50) and (max_sd <= 2.00) and (max_reg_pct <= 60.0)
     clim_warn_ok = max_reg_pct <= 25.0
 
+    # G6 is ALWAYS evaluated as a blocker (fail-closed when gauge cross-validation is absent)
+    if xval is not None:
+        v3_abs_bias = abs(float(xval["v3_pooled_bias_mm"]))
+        v2_abs_bias = abs(float(xval["v2_pooled_bias_mm"]))
+        xv_ok = (
+            float(xval["v3_pooled_r"]) >= float(xval["v2_pooled_r"]) - 0.03
+            and v3_abs_bias <= v2_abs_bias + 15.0
+        )
+        xv_obs = (
+            f"v3_r={xval['v3_pooled_r']} (v2={xval['v2_pooled_r']}), "
+            f"v3_bias={xval['v3_pooled_bias_mm']} (v2={xval['v2_pooled_bias_mm']})"
+        )
+    else:
+        xv_ok = False
+        xv_obs = "missing INAMHI/GHCN gauge cross-validation"
+
+    ov = backtest_delta.get("overall:Todos los eventos El Niño") or backtest_delta.get(
+        "overall:Todos"
+    )
+    co = backtest_delta.get("region:Costa")
+    c97 = backtest_delta.get("costa_event:Costa 1997-98")
+    bt_ok = False
+    bt_obs = "missing parallel backtest"
+    if ov and co and c97:
+        bt_ok = (
+            ov["v3"]["skill_score_mae"] > 0.0
+            and ov["delta_skill_mae"] >= -0.02
+            and co["v3"]["skill_score_mae"] > 0.0
+            and co["delta_skill_mae"] >= -0.03
+            and c97["v3"]["pearson_r"] >= 0.65
+            and ov["v3"]["wet_extreme_hit_rate"] >= 0.78
+        )
+        bt_obs = (
+            f"ov_skill={ov['v3']['skill_score_mae']:.3f} (d={ov['delta_skill_mae']:+.3f}), "
+            f"costa_skill={co['v3']['skill_score_mae']:.3f} (d={co['delta_skill_mae']:+.3f}), "
+            f"c97_r={c97['v3']['pearson_r']:.3f}, "
+            f"hit={ov['v3']['wet_extreme_hit_rate']:.3f}"
+        )
+
     gates: list[GateCheck] = [
         GateCheck(
             "G1_SNAPSHOT_PRESERVED",
@@ -781,10 +1005,13 @@ def evaluate_cutover_readiness(
         ),
         GateCheck(
             "G2_SPATIAL_TEMPORAL_COVERAGE",
-            "24/24 provinces, start <= 1981-01-01, zero missing overlap months, valid values",
+            "24/24 provs, >=219 cantons, start<=1981-01-01, 0 missing overlap, valid>=0",
             cov_ok,
-            f"provs={cov.get('v3_provinces')}, missing={cov.get('missing_overlap_months')}",
-            "provs=24, missing=0, valid>=0",
+            (
+                f"provs={cov.get('v3_provinces')}, cantons={v3_cants}, "
+                f"missing={cov.get('missing_overlap_months')}"
+            ),
+            "provs=24, cantons>=219, missing=0, valid>=0",
         ),
         GateCheck(
             "G3_FRESHNESS_ACTIVE",
@@ -795,10 +1022,13 @@ def evaluate_cutover_readiness(
         ),
         GateCheck(
             "G4_ANOMALY_AGREEMENT",
-            "National/Costa/regional standardized anomaly coherence",
+            "National/Costa/Sierra/Amazonía/Insular standardized anomaly coherence",
             anom_ok,
-            f"nat_r={nat_anom.get('pearson_r')}, costa_r={costa_r}, mae_z={nat_anom.get('mae_z')}",
-            "nat_r>=0.85, costa_r>=0.90, reg_r>=0.80, mae_z<=0.45",
+            (
+                f"nat_r={nat_anom.get('pearson_r')}, costa_r={costa_r}, "
+                f"mae_z={nat_anom.get('mae_z')}, missing_regions={missing_regions}"
+            ),
+            "nat_r>=0.85, costa_r>=0.90, all_reg_r>=0.80, mae_z<=0.45",
         ),
         GateCheck(
             "G5_CLIMATOLOGY_VARIANCE",
@@ -815,64 +1045,28 @@ def evaluate_cutover_readiness(
             "<=25%",
             severity="warning",
         ),
-    ]
-
-    if xval is not None:
-        v3_abs_bias = abs(float(xval["v3_pooled_bias_mm"]))
-        v2_abs_bias = abs(float(xval["v2_pooled_bias_mm"]))
-        xv_ok = (
-            float(xval["v3_pooled_r"]) >= float(xval["v2_pooled_r"]) - 0.03
-            and v3_abs_bias <= v2_abs_bias + 15.0
-        )
-        gates.append(
-            GateCheck(
-                "G6_INAMHI_GAUGE_XVAL",
-                "INAMHI/GHCN rain-gauge cross-validation non-regression",
-                xv_ok,
-                f"v3_r={xval['v3_pooled_r']} (v2={xval['v2_pooled_r']}), "
-                f"v3_bias={xval['v3_pooled_bias_mm']}",
-                "r >= v2-0.03, |bias| <= |v2|+15mm",
-            )
-        )
-
-    ov = backtest_delta.get("overall:Todos")
-    co = backtest_delta.get("region:Costa")
-    c97 = backtest_delta.get("costa_event:Costa 1997-98")
-    bt_ok = False
-    bt_obs = "missing parallel backtest"
-    if ov and co and c97:
-        bt_ok = (
-            ov["v3"]["skill_score_mae"] > 0.0
-            and ov["delta_skill_mae"] >= -0.02
-            and co["v3"]["skill_score_mae"] > 0.0
-            and co["delta_skill_mae"] >= -0.03
-            and c97["v3"]["pearson_r"] >= 0.65
-            and ov["v3"]["wet_extreme_hit_rate"] >= 0.78
-        )
-        bt_obs = (
-            f"ov_skill={ov['v3']['skill_score_mae']:.3f}, "
-            f"costa_skill={co['v3']['skill_score_mae']:.3f}, "
-            f"c97_r={c97['v3']['pearson_r']:.3f}, "
-            f"hit={ov['v3']['wet_extreme_hit_rate']:.3f}"
-        )
-    gates.append(
+        GateCheck(
+            "G6_INAMHI_GAUGE_XVAL",
+            "INAMHI/GHCN rain-gauge cross-validation non-regression (fail-closed)",
+            xv_ok,
+            xv_obs,
+            "r >= v2-0.03, |bias| <= |v2|+15mm",
+        ),
         GateCheck(
             "G7_BACKTEST_SKILL",
             "End-to-end holdout-event Ensemble skill non-regression",
             bt_ok,
             bt_obs,
             "ov>0 (d>=-0.02), costa>0 (d>=-0.03), c97_r>=0.65, hit>=0.78",
-        )
-    )
-    gates.append(
+        ),
         GateCheck(
             "G8_REPRODUCIBILITY",
             "Deterministic SHA-256 and schema verification on staged v3",
             checksum_verified,
             "verified" if checksum_verified else "failed",
             "verified",
-        )
-    )
+        ),
+    ]
 
     blocking_failures = tuple(g.gate_id for g in gates if g.severity == "blocker" and not g.passed)
     return CutoverReadinessReport(
@@ -890,3 +1084,92 @@ def evaluate_cutover_readiness(
         gates=tuple(gates),
         blocking_failures=blocking_failures,
     )
+
+
+def run_parallel_v3_backtest_and_preview(
+    paths: ProjectPaths,
+    *,
+    max_epochs: int = 60,
+    device: str = "cpu",
+    build_preview: bool = True,
+) -> dict[str, Any]:
+    """Train/backtest CHIRPS v3 in an isolated staging sandbox and build private preview.
+
+    Copies immutable auxiliary inputs (ENSO, boundaries, exposure, GHCN) into
+    ``data/staging/chirps_v3/sandbox_run/``, substitutes staged CHIRPS v3 Parquets,
+    and executes the exact same holdout evaluation pipeline without touching
+    ``data/processed/``, ``models/``, ``reports/event_validation_*``, or ``docs/``.
+    """
+    from alerta_nino_ec.models.evaluation import train_and_evaluate_all
+    from alerta_nino_ec.pages.build_site import build_github_pages
+    from alerta_nino_ec.risk.composite_index import compute_and_save_cantonal_risk
+
+    sandbox_root = paths.chirps_v3_staging_dir / "sandbox_run"
+    if sandbox_root.exists():
+        shutil.rmtree(sandbox_root)
+    sb_paths = ProjectPaths(
+        root=sandbox_root,
+        data_raw=sandbox_root / "data" / "raw",
+        data_processed=sandbox_root / "data" / "processed",
+        data_manifests=sandbox_root / "data" / "manifests",
+        models=sandbox_root / "models",
+        reports=sandbox_root / "reports",
+    )
+    sb_paths.ensure_dirs()
+
+    # Copy read-only shared auxiliary inputs (ENSO, boundaries, exposure, GHCN)
+    aux_copies = [
+        (paths.enso_parquet, sb_paths.enso_parquet),
+        (paths.provinces_geojson, sb_paths.provinces_geojson),
+        (paths.cantons_geojson, sb_paths.cantons_geojson),
+        (paths.canton_exposure_parquet, sb_paths.canton_exposure_parquet),
+        (paths.inamhi_ghcn_parquet, sb_paths.inamhi_ghcn_parquet),
+    ]
+    for src, dst in aux_copies:
+        if src.exists():
+            shutil.copy2(src, dst)
+
+    # Copy staged CHIRPS v3 precipitation tables as sandbox inputs
+    shutil.copy2(paths.chirps_v3_provincial_parquet, sb_paths.precip_provincial_parquet)
+    shutil.copy2(paths.chirps_v3_cantonal_parquet, sb_paths.precip_cantonal_parquet)
+
+    for rep_name in ("benchmark_pandas_vs_polars.json", "inamhi_vs_chirps_validation.json"):
+        src_rep = paths.reports / rep_name
+        if src_rep.exists():
+            shutil.copy2(src_rep, sb_paths.reports / rep_name)
+    if paths.manifest_file.exists():
+        shutil.copy2(paths.manifest_file, sb_paths.manifest_file)
+
+    train_summary = train_and_evaluate_all(sb_paths, max_epochs=max_epochs, device=device)
+    op_risk, ev_risk = compute_and_save_cantonal_risk(sb_paths)
+
+    v3_metrics_path = sb_paths.reports / "event_validation_metrics.parquet"
+    v3_bt_path = sb_paths.backtest_predictions_parquet
+    v2_bt_path = paths.backtest_predictions_parquet
+
+    v3_bt = pd.read_parquet(v3_bt_path)
+    v2_bt = pd.read_parquet(v2_bt_path) if v2_bt_path.exists() else pd.DataFrame()
+    intervals_v3 = compute_interval_diagnostics(v3_bt)
+    intervals_v2 = compute_interval_diagnostics(v2_bt) if not v2_bt.empty else {}
+
+    # Persist compact metrics copy right under staging root for easy notebook reuse
+    shutil.copy2(
+        v3_metrics_path, paths.chirps_v3_staging_dir / "event_validation_metrics_v3.parquet"
+    )
+    shutil.copy2(v3_bt_path, paths.chirps_v3_staging_dir / "event_backtest_predictions_v3.parquet")
+
+    preview_dir: Path | None = None
+    if build_preview:
+        preview_dir = paths.chirps_v3_staging_dir / "preview_site"
+        build_github_pages(sb_paths, output_dir=preview_dir)
+
+    return {
+        "train_summary": train_summary,
+        "v3_metrics_parquet": str(v3_metrics_path),
+        "v3_backtest_parquet": str(v3_bt_path),
+        "v3_operational_risk_rows": int(len(op_risk)),
+        "v3_event_risk_rows": int(len(ev_risk)),
+        "intervals_v2": intervals_v2,
+        "intervals_v3": intervals_v3,
+        "preview_dir": str(preview_dir) if preview_dir else None,
+    }

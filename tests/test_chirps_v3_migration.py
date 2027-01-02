@@ -234,6 +234,13 @@ def test_cutover_gates_pass_and_individual_blocker_failures() -> None:
     v3_prov = standardize_chirps_v3_table(v3_prov, adm_level=1)
 
     base_comp = compare_chirps_v2_vs_v3(v2_prov, v3_prov)
+    base_comp["coverage"]["v3_cantons"] = 224
+    base_comp["inamhi_xval_delta"] = {
+        "v2_pooled_r": 0.784,
+        "v3_pooled_r": 0.790,
+        "v2_pooled_bias_mm": -47.3,
+        "v3_pooled_bias_mm": -41.0,
+    }
     base_bt = compare_backtest_skill_v2_vs_v3(_build_metrics_df(), _build_metrics_df())
     base_snap = {"snapshot_preserved": True, "snapshot_sha256": "a" * 64}
     fresh_rep = evaluate_data_freshness(
@@ -351,3 +358,83 @@ def test_manifest_v1_1_backward_compat_and_versioning(tmp_path: Path) -> None:
     assert entry["is_preliminary"] is True
     assert entry["observation_end_date"] == "2026-11-01"
     assert "legacy_ds" in updated["datasets"]
+
+
+def test_cutover_gates_fail_closed_on_missing_inputs_and_real_slice_name() -> None:
+    from alerta_nino_ec.data.chirps_v3_migration import compute_interval_diagnostics
+
+    v2_prov = _build_24_prov_panel(scale_factor=1.0, seed=11, noise_std=1.5)
+    v3_prov = v2_prov.copy()
+    v3_prov["precip_mm"] = v3_prov["precip_mm"] * 1.10
+    v3_prov = standardize_chirps_v3_table(v3_prov, adm_level=1)
+
+    base_comp = compare_chirps_v2_vs_v3(v2_prov, v3_prov)
+    base_comp["coverage"]["v3_cantons"] = 224
+    base_comp["inamhi_xval_delta"] = {
+        "v2_pooled_r": 0.784,
+        "v3_pooled_r": 0.790,
+        "v2_pooled_bias_mm": -47.3,
+        "v3_pooled_bias_mm": -42.0,
+    }
+    real_slice_df = _build_metrics_df().replace("Todos", "Todos los eventos El Niño")
+    real_bt = compare_backtest_skill_v2_vs_v3(real_slice_df, real_slice_df)
+    assert "overall:Todos los eventos El Niño" in real_bt
+
+    base_snap = {"snapshot_preserved": True, "snapshot_sha256": "c" * 64}
+    fresh_chirps = evaluate_data_freshness(
+        enso_obs_date="2026-10-01",
+        chirps_obs_date="2026-11-01",
+        forecast_origin_date="2026-11-01",
+        generated_at_utc="2026-12-31 20:00 UTC",
+        reference_utc=datetime(2026, 12, 31, 20, 0, tzinfo=UTC),
+    ).feeds["chirps"]
+
+    # Passes only when EVERY gate input is genuinely present and valid
+    ok = evaluate_cutover_readiness(
+        base_comp, real_bt, base_snap, fresh_chirps, checksum_verified=True
+    )
+    assert ok.ready_for_cutover is True
+    assert len([g for g in ok.gates if g.severity == "blocker"]) == 8
+
+    # G2 fails when v3_cantons is None (missing cantonal output)
+    c_nocant = json.loads(json.dumps(base_comp))
+    c_nocant["coverage"]["v3_cantons"] = None
+    r_nocant = evaluate_cutover_readiness(c_nocant, real_bt, base_snap, fresh_chirps)
+    assert "G2_SPATIAL_TEMPORAL_COVERAGE" in r_nocant.blocking_failures
+
+    # G4 fails when Insular region is missing
+    c_noins = json.loads(json.dumps(base_comp))
+    c_noins["anomaly_agreement"]["by_region"].pop("Insular")
+    r_noins = evaluate_cutover_readiness(c_noins, real_bt, base_snap, fresh_chirps)
+    assert "G4_ANOMALY_AGREEMENT" in r_noins.blocking_failures
+
+    # G6 MUST fail (never be skipped!) when inamhi_xval_delta is None
+    c_noxval = json.loads(json.dumps(base_comp))
+    c_noxval["inamhi_xval_delta"] = None
+    r_noxval = evaluate_cutover_readiness(c_noxval, real_bt, base_snap, fresh_chirps)
+    assert "G6_INAMHI_GAUGE_XVAL" in r_noxval.blocking_failures
+
+    # G7 MUST fail when backtest metrics are empty
+    r_nobt = evaluate_cutover_readiness(base_comp, {}, base_snap, fresh_chirps)
+    assert "G7_BACKTEST_SKILL" in r_nobt.blocking_failures
+
+    # Interval diagnostics coverage & width
+    bt_sample = pd.DataFrame(
+        {
+            "event_name": ["1997-98", "1997-98", "2015-16", "2023-24"],
+            "region": ["Costa", "Costa", "Sierra", "Amazonía"],
+            "horizon": [1, 3, 1, 6],
+            "y_anom_mm": [100.0, 200.0, 10.0, -20.0],
+            "gb_lower_mm": [60.0, 100.0, -20.0, -50.0],
+            "gb_upper_mm": [140.0, 180.0, 40.0, 10.0],
+            "tft_lower_mm": [50.0, 120.0, -30.0, -60.0],
+            "tft_upper_mm": [150.0, 240.0, 50.0, 20.0],
+        }
+    )
+    iv = compute_interval_diagnostics(bt_sample)
+    assert iv["overall"]["gb_coverage"] == pytest.approx(0.75)
+    assert iv["overall"]["tft_coverage"] == pytest.approx(1.0)
+    assert iv["overall"]["ens_coverage"] == pytest.approx(1.0)
+    assert iv["overall"]["ens_mean_width_mm"] > 0.0
+    assert "1997-98" in iv["by_event"]
+    assert "Costa" in iv["by_region"]

@@ -29,11 +29,11 @@ Cualquier familia, agricultor, docente o junta parroquial puede usarla en menos 
 - **Accesibilidad y Vista rápida (bajo consumo):** diseñado mobile-first (`360/390 px`), codificación no dependiente solo del color, objetivos táctiles `≥ 44 px`, navegación por teclado y modo `?vista=rapida` que evita descargar Leaflet/Plotly/jsPDF hasta que el usuario los solicite.
 - **Compartir y actuar rápido:** WhatsApp, resumen copiado, lista local, enlace exacto reproducible (`?canton=...&perfil=...&modo=...`) y **guía PDF de 2 páginas** por cantón con acciones y fuentes verificadas (`2026-12-31`).
 - **Directorio oficial de emergencia en Ecuador:** acceso directo a **ECU 911**, **SNGR**, **INAMHI** (pronósticos 24–72 h), **ERFEN / INOCAR**, **MAG** y **Ministerio de Educación**.
-- **Transición segura CHIRPS v2 → v3.0:** CHIRPS v2 finaliza tras diciembre de 2026; los datos operativos actuales conservan v2 con snapshot SHA-256 y validación paralela documentada en [`docs/CHIRPS_V3_MIGRATION_PLAN.md`](docs/CHIRPS_V3_MIGRATION_PLAN.md).
+- **Transición segura CHIRPS v2 → v3.0 (`NO CUTOVER` todavía):** la ingesta paralela real de **551 meses (`1981-01`–`2026-11`, `24` provincias y `224` cantones/ZND)** ya se ejecutó en *staging* desde UCSB CHC (`alerta-nino ingest-chirps-v3 --source cog`). Reduce el sesgo seco frente a estaciones INAMHI/WMO-GHCN en **78.4%** (`-47.3 → -10.2 mm/mes`) y eleva el *skill* MAE del ensamble (`+0.0645 → +0.1022`), pero las compuertas *fail-closed* **`G4`, `G5` y `G7`** bloquean el corte operativo hasta recalibrar TFT-LSTM, Amazonía e intervalos conformes. Producción permanece intacta en CHIRPS v2.0. Detalles en [`docs/CHIRPS_V3_MIGRATION_PLAN.md`](docs/CHIRPS_V3_MIGRATION_PLAN.md), [`reports/chirps_v3_validation_summary.md`](reports/chirps_v3_validation_summary.md) y [`notebooks/05_chirps_v3_migration_iguide_benchmark.ipynb`](notebooks/05_chirps_v3_migration_iguide_benchmark.ipynb).
 
 ### Base Técnica y Fuentes Abiertas
 
-Por debajo de la interfaz ciudadana corre un pipeline reproducible que integra índices oceánicos oficiales de **NOAA CPC** (`ONI`, `RONI`, `Niño 1+2`, `Niño 3.4`), precipitación histórica de estaciones **INAMHI/WMO** (vía GHCN-Daily) con respaldo satelital **CHIRPS v2** particionado en Parquet (`station_id/year`, `24` provincias / `1,104` particiones), límites administrativos provinciales y cantonales (**HDX OCHA COD-AB**, con intento primario **GADM 4.1**), exposición sociodemográfica y topográfica (**INEC Censo 2022** + **DEM Open-Meteo**) y pronóstico a **1–6 meses** con baselines + **Gradient Boosting** + **TFT-LSTM (PyTorch)**. Ecuador cuenta actualmente con `222` cantones tras la creación de **Sevilla Don Bosco** (Morona Santiago, noviembre de 2024); las capas cartográficas abiertas y censales base empleadas (`COD-AB` e `INEC Censo 2022`) cubren `221` cantones más `3` zonas no delimitadas (`224` polígonos), donde dicho territorio permanece integrado en el cantón Morona.
+Por debajo de la interfaz ciudadana corre un pipeline reproducible que integra índices oceánicos oficiales de **NOAA CPC** (`ONI`, `RONI`, `Niño 1+2`, `Niño 3.4`), precipitación histórica de estaciones **INAMHI/WMO** (vía GHCN-Daily) con respaldo satelital **CHIRPS v2** particionado en Parquet (`station_id/year`, `24` provincias / `1,104` particiones), límites administrativos provinciales y cantonales (**HDX OCHA COD-AB**, IGM/INEC, licencia **`CC BY-IGO`**; **sin redistribución de polígonos GADM**), exposición sociodemográfica y topográfica (**INEC Censo 2022** + **DEM Open-Meteo**) y pronóstico a **1–6 meses** con baselines + **Gradient Boosting** + **TFT-LSTM (PyTorch)**. Ecuador cuenta actualmente con `222` cantones tras la creación de **Sevilla Don Bosco** (Morona Santiago, noviembre de 2024); las capas cartográficas abiertas y censales base empleadas (`COD-AB` e `INEC Censo 2022`) cubren `221` cantones más `3` zonas no delimitadas (`224` polígonos), donde dicho territorio permanece integrado en el cantón Morona.
 
 ### Arquitectura
 
@@ -108,7 +108,7 @@ Distribución del semáforo cantonal (`Ensemble (GB + TFT)`, pico `1–3` meses,
 │   ├── reports/                   # pdf_generator.py (guía ciudadana PDF de 2 páginas)
 │   └── pages/                     # build_site.py + template.html (generador GitHub Pages)
 ├── docs/                          # Sitio estático desplegado en GitHub Pages + Model Card
-├── notebooks/                     # 4 cuadernos reproducibles y ejecutados con salidas
+├── notebooks/                     # 5 cuadernos reproducibles y ejecutados (incl. benchmark CHIRPS v3)
 ├── tests/                         # Suite pytest (unitarios, benchmark, integridad GitHub Pages)
 └── .github/workflows/             # ci.yml · deploy-pages.yml · weekly-update.yml
 ```
@@ -120,6 +120,8 @@ uv sync
 uv run alerta-nino run-all          # Descarga datos, benchmark, entrena, calcula riesgo y regenera docs/
 uv run alerta-nino update-live      # Actualización programada: refresca NOAA/CHIRPS y reutiliza capas estáticas
 uv run alerta-nino build-pages      # Regenera únicamente el sitio estático en docs/
+uv run alerta-nino ingest-chirps-v3 --source cog --pilot   # Piloto CHIRPS v3.0 en staging (no toca producción)
+uv run alerta-nino ingest-chirps-v3 --source cog           # Validación completa 551 meses + compuertas G1–G8
 uv run ruff check src/ tests/
 uv run mypy src/
 uv run pytest tests/ --cov=src/alerta_nino_ec --cov-report=term-missing --cov-fail-under=70
@@ -157,7 +159,8 @@ uv run pytest tests/ --cov=src/alerta_nino_ec --cov-report=term-missing --cov-fa
   - **Costa (`n=2,016`):** Ensemble **`+8.5%` MAE skill**, **`+18.0%` RMSE skill**, `r = 0.480`, `82.6%` wet-extreme hit rate.
   - **Costa 1997-98 (canonical Eastern-Pacific El Niño):** Ensemble **`+46.1%` MAE skill** (`r = 0.701`), Gradient Boosting **`+45.3%`** (`r = 0.679`), TFT-LSTM **`+41.1%`** (`r = 0.697`).
   - **Costa 2015-16 & 2023-24:** ENSO-driven models overpredict during the unusually dry `2015-16` Central-Pacific coastal response (`27.10 mm` climatology MAE vs `61.73 mm` Ensemble), documented in [`docs/MODEL_CARD_AND_LIMITATIONS.md`](docs/MODEL_CARD_AND_LIMITATIONS.md).
-- **100% 2022 Census match & zero missing elevations:** `221/221` cantons in the 2022 base cartography matched to INEC 2022 (`16,975,680` incl. imputed ZND) and `224/224` polygons populated with Open-Meteo DEM elevations. Ecuador currently has `222` cantons following the creation of **Sevilla Don Bosco** (Morona Santiago, Nov 2024), which remains integrated within cantón Morona in the open `COD-AB` / `INEC 2022` base layers.
+- **100% 2022 Census match & zero missing elevations:** `221/221` cantons in the 2022 base cartography matched to INEC 2022 (`16,975,680` incl. imputed ZND) and `224/224` polygons populated with Open-Meteo DEM elevations. Ecuador currently has `222` cantons following the creation of **Sevilla Don Bosco** (Morona Santiago, Nov 2024), which remains integrated within cantón Morona in the open `COD-AB` (`CC BY-IGO`; no GADM polygons redistributed) / `INEC 2022` base layers.
+- **CHIRPS v2.0 → v3.0 Real Parallel Validation (`NO CUTOVER`):** All `551` months (`1981-01`–`2026-11`, `24/24` provinces, `224/224` cantons/ZND, `0` NaNs) were staged from UCSB CHC COGs (`max_abs_diff = 0.0` vs LATAM GeoTIFF, `3.41×–3.42×` bandwidth savings, CPU-only `USD 0/month`). CHIRPS v3.0 cuts dry bias vs 14 INAMHI/WMO-GHCN stations by **78.4%** (`-47.3 → -10.2 mm/month`) and raises Ensemble MAE skill (`+0.0645 → +0.1022`), but fail-closed gates **`G4`, `G5`, and `G7`** block cutover until variance stabilization, TFT-LSTM/Amazonía recalibration, and regional conformal intervals are completed. See [`docs/CHIRPS_V3_MIGRATION_PLAN.md`](docs/CHIRPS_V3_MIGRATION_PLAN.md), [`reports/chirps_v3_validation_summary.md`](reports/chirps_v3_validation_summary.md), and [`notebooks/05_chirps_v3_migration_iguide_benchmark.ipynb`](notebooks/05_chirps_v3_migration_iguide_benchmark.ipynb).
 
 ### License
 Distributed under the [MIT License](LICENSE). Copyright (c) 2026 Jordan Villón.
